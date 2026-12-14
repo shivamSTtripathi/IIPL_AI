@@ -1,0 +1,58 @@
+@model IIPL.Application.Field.FieldAssignmentInput
+@{
+    ViewData["Title"] = "New field assignment";
+    var employees = (IReadOnlyList<IIPL.Application.Field.LookupAssignee>)ViewBag.Employees;
+}
+<form asp-action="Create" method="post">
+    <div class="row g-4">
+        <div class="col-xl-6">
+            <div class="panel">
+                <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+                <div class="mb-3">
+                    <label class="form-label" for="AssigneeEmployeeId">Employee</label>
+                    <select class="form-select" id="AssigneeEmployeeId" name="AssigneeEmployeeId">
+                        <option value="0">Select an employee…</option>
+                        @foreach (var e in employees) { <option value="@e.Id" selected="@(Model.AssigneeEmployeeId == e.Id)">@e.Name (@e.Code) · @e.Department</option> }
+                    </select>
+                    @if (employees.Count == 0) { <div class="form-text">No employees in your scope can do field work. Their attendance policy must allow field visits.</div> }
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="DestinationName">Destination name</label>
+                    <input class="form-control" id="DestinationName" name="DestinationName" value="@Model.DestinationName" maxlength="150" placeholder="e.g. Client office – Sector 62" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="DestinationAddress">Address</label>
+                    <input class="form-control" id="DestinationAddress" name="DestinationAddress" value="@Model.DestinationAddress" maxlength="300" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="Purpose">Purpose of the visit</label>
+                    <textarea class="form-control" id="Purpose" name="Purpose" rows="3" maxlength="500">@Model.Purpose</textarea>
+                </div>
+                <div class="row g-2">
+                    <div class="col-sm-4"><label class="form-label" for="ExpectedDate">Date</label><input class="form-control" type="date" id="ExpectedDate" name="ExpectedDate" value="@Model.ExpectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+                    <div class="col-sm-4"><label class="form-label" for="ExpectedStartTime">From</label><input class="form-control" type="time" id="ExpectedStartTime" name="ExpectedStartTime" value="@Model.ExpectedStartTime?.ToString("HH:mm", CultureInfo.InvariantCulture)" /></div>
+                    <div class="col-sm-4"><label class="form-label" for="ExpectedEndTime">To</label><input class="form-control" type="time" id="ExpectedEndTime" name="ExpectedEndTime" value="@Model.ExpectedEndTime?.ToString("HH:mm", CultureInfo.InvariantCulture)" /></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="map-pin"></i> Destination on the map</h2><button class="btn btn-ghost btn-sm" type="button" id="use-me"><i data-lucide="locate-fixed"></i> Use my location</button></div>
+                <p class="faint small">Click the map to set the destination. Without a position, the visit is recorded but cannot be verified against a geofence.</p>
+                <div class="map sm mb-3" data-geo-picker data-lat-input="#DestinationLatitude" data-lng-input="#DestinationLongitude" data-radius-input="#RadiusMeters" data-use-me="#use-me"></div>
+                <div class="row g-2">
+                    <div class="col-4"><label class="form-label" for="DestinationLatitude">Latitude</label><input class="form-control" id="DestinationLatitude" name="DestinationLatitude" value="@Model.DestinationLatitude?.ToString(CultureInfo.InvariantCulture)" inputmode="decimal" /></div>
+                    <div class="col-4"><label class="form-label" for="DestinationLongitude">Longitude</label><input class="form-control" id="DestinationLongitude" name="DestinationLongitude" value="@Model.DestinationLongitude?.ToString(CultureInfo.InvariantCulture)" inputmode="decimal" /></div>
+                    <div class="col-4"><label class="form-label" for="RadiusMeters">Radius (m)</label><input class="form-control" type="number" min="20" max="5000" id="RadiusMeters" name="RadiusMeters" value="@Model.RadiusMeters" /></div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <a class="btn btn-ghost" asp-action="Manage">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i data-lucide="send"></i> Assign visit</button>
+            </div>
+        </div>
+    </div>
+</form>
+@section Styles { <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" /> }
+@section Vendor { <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script> }
+@section Scripts { <script src="~/js/maps.js" asp-append-version="true"></script> }

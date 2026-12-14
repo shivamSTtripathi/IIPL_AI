@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Company>IIPL</Company>
+    <Product>IIPL Attendance Monitoring System</Product>
+    <!-- CA1848/CA1873: LoggerMessage delegates not required for this codebase size; CA1515: public types needed for tests/DI; CA1707: test method names use underscores -->
+    <NoWarn>$(NoWarn);CA1848;CA1873;CA1515;CA1707;CA1716;CA1711;CA2007;CA1062;CA1724</NoWarn>
+  </PropertyGroup>
+</Project>

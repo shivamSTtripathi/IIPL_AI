@@ -1,0 +1,123 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    string Active(string c, string? a = null) => string.Equals(c, controller, StringComparison.OrdinalIgnoreCase) && (a is null || string.Equals(a, action, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+    var canMark = await UserCtx.CanAsync(Permissions.Attendance.Mark);
+    var canMgmt = await UserCtx.CanAsync(Permissions.Dashboard.ViewManagement);
+    var canFieldPerform = await UserCtx.CanAsync(Permissions.Field.Perform);
+    var canFieldAssign = await UserCtx.CanAsync(Permissions.Field.Assign);
+    var canEmployees = await UserCtx.CanAsync(Permissions.Employees.View);
+    var canOrg = await UserCtx.CanAsync(Permissions.Organization.View);
+    var canLocations = await UserCtx.CanAsync(Permissions.Locations.View);
+    var canShifts = await UserCtx.CanAsync(Permissions.Shifts.View);
+    var canRoles = await UserCtx.CanAsync(Permissions.System.ManageRoles);
+    var canAudit = await UserCtx.CanAsync(Permissions.System.ViewAuditLogs);
+    var hasAdmin = canEmployees || canOrg || canLocations || canShifts || canRoles || canAudit;
+}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · IIPL Attendance</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    @await RenderSectionAsync("Styles", required: false)
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+</head>
+<body>
+<form id="af-token" class="d-none">@Html.AntiForgeryToken()</form>
+<div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+        <a class="brand" asp-controller="Home" asp-action="Index">
+            <span class="brand-mark">II</span>
+            <span class="brand-text"><strong>IIPL</strong><small>Attendance Intelligence</small></span>
+        </a>
+        <nav class="nav-groups">
+            <div class="nav-label">Workspace</div>
+            @if (canMark)
+            {
+                <a class="nav-item @Active("Dashboard", "Me")" asp-controller="Dashboard" asp-action="Me"><i data-lucide="fingerprint"></i><span>My attendance</span></a>
+                <a class="nav-item @Active("Attendance", "History")" asp-controller="Attendance" asp-action="History"><i data-lucide="calendar-days"></i><span>My history</span></a>
+            }
+            @if (canFieldPerform)
+            {
+                <a class="nav-item @Active("Field", "My")" asp-controller="Field" asp-action="My"><i data-lucide="map-pinned"></i><span>My field visits</span></a>
+            }
+            @if (canMgmt)
+            {
+                <div class="nav-label">Management</div>
+                <a class="nav-item @Active("Dashboard", "Management")" asp-controller="Dashboard" asp-action="Management"><i data-lucide="layout-dashboard"></i><span>Live dashboard</span></a>
+            }
+            @if (canFieldAssign)
+            {
+                <a class="nav-item @(Active("Field", "Manage") + Active("Field", "Create") + Active("Field", "Details"))" asp-controller="Field" asp-action="Manage"><i data-lucide="route"></i><span>Field assignments</span></a>
+            }
+            @if (hasAdmin)
+            {
+                <div class="nav-label">Administration</div>
+                @if (canEmployees) { <a class="nav-item @Active("Employees")" asp-controller="Employees" asp-action="Index"><i data-lucide="users"></i><span>Employees</span></a> }
+                @if (canOrg) { <a class="nav-item @Active("Organization")" asp-controller="Organization" asp-action="Index"><i data-lucide="building-2"></i><span>Organization</span></a> }
+                @if (canLocations) { <a class="nav-item @Active("OfficeLocations")" asp-controller="OfficeLocations" asp-action="Index"><i data-lucide="map"></i><span>Office geofences</span></a> }
+                @if (canShifts) { <a class="nav-item @Active("Shifts")" asp-controller="Shifts" asp-action="Index"><i data-lucide="clock-3"></i><span>Shifts &amp; policies</span></a> }
+                @if (canRoles) { <a class="nav-item @Active("Roles")" asp-controller="Roles" asp-action="Index"><i data-lucide="shield-check"></i><span>Roles &amp; permissions</span></a> }
+                @if (canAudit) { <a class="nav-item @Active("Audit")" asp-controller="Audit" asp-action="Index"><i data-lucide="scroll-text"></i><span>Audit log</span></a> }
+            }
+        </nav>
+        <div class="sidebar-foot">
+            <a asp-controller="Home" asp-action="PrivacyNotice" class="small-link"><i data-lucide="lock"></i> Location privacy notice</a>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <div class="main">
+        <header class="topbar">
+            <button class="icon-btn d-lg-none" id="sidebar-toggle" type="button" aria-label="Open menu"><i data-lucide="menu"></i></button>
+            <div class="topbar-title">
+                <h1>@ViewData["Title"]</h1>
+                @if (ViewData["Subtitle"] is string sub) { <p>@sub</p> }
+            </div>
+            <div class="topbar-actions">
+                <span class="clock d-none d-md-inline-flex" id="ist-clock" title="India Standard Time"><i data-lucide="clock"></i><span>--:--</span><small>IST</small></span>
+                <span class="live-dot d-none" id="live-indicator" title="Live updates connected"><span></span>Live</span>
+                <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme"><i data-lucide="sun-moon"></i></button>
+                <div class="dropdown">
+                    <button class="user-chip" data-bs-toggle="dropdown" type="button" aria-expanded="false">
+                        <span class="avatar">@UserCtx.Initials</span>
+                        <span class="d-none d-sm-flex flex-column text-start"><strong>@UserCtx.DisplayName</strong><small>@string.Join(", ", UserCtx.Roles.Take(2))</small></span>
+                        <i data-lucide="chevron-down"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" asp-controller="Account" asp-action="Profile"><i data-lucide="user"></i> My profile</a></li>
+                        <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i data-lucide="key-round"></i> Change password</a></li>
+                        <li><hr class="dropdown-divider" /></li>
+                        <li>
+                            <form asp-controller="Account" asp-action="Logout" method="post">
+                                <button class="dropdown-item text-danger" type="submit"><i data-lucide="log-out"></i> Sign out</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+        <main class="content">
+            @if (TempData["Success"] is string ok) { <div class="alert alert-success flash" role="status"><i data-lucide="circle-check"></i> @ok</div> }
+            @if (TempData["Error"] is string err) { <div class="alert alert-danger flash" role="alert"><i data-lucide="circle-alert"></i> @err</div> }
+            @RenderBody()
+        </main>
+        <footer class="app-footer">
+            <span>&copy; @DateTime.UtcNow.Year IIPL · Times shown in India Standard Time (Asia/Kolkata)</span>
+            <span>Location is captured only when you press a punch button.</span>
+        </footer>
+    </div>
+</div>
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+@await RenderSectionAsync("Vendor", required: false)
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

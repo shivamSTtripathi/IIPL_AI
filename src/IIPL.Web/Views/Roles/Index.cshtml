@@ -1,0 +1,52 @@
+@model IReadOnlyList<IIPL.Application.Authorization.RoleDto>
+@{
+    ViewData["Title"] = "Roles & permissions";
+    ViewData["Subtitle"] = "Choose what each role may do. Changes apply within a minute.";
+    var all = (IReadOnlyList<Permissions.PermissionInfo>)ViewBag.AllPermissions;
+    var groups = all.GroupBy(p => p.Group).ToList();
+}
+<div class="panel mb-4">
+    <form asp-action="Create" method="post" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label" for="name">New role name</label><input class="form-control" id="name" name="name" maxlength="100" required /></div>
+        <div class="col-md-6"><label class="form-label" for="description">Description</label><input class="form-control" id="description" name="description" maxlength="256" /></div>
+        <div class="col-md-2"><button class="btn btn-primary w-100" type="submit"><i data-lucide="plus"></i> Create</button></div>
+    </form>
+</div>
+<div class="accordion" id="roles">
+@foreach (var r in Model)
+{
+    var locked = r.Name == SystemRoles.SuperAdministrator;
+    <div class="panel mb-3 p-0">
+        <button class="btn w-100 d-flex justify-content-between align-items-center p-3 text-start" type="button" data-bs-toggle="collapse" data-bs-target="#role-@r.Id">
+            <span><strong>@r.Name</strong> @if (r.IsSystem) { <span class="pill pill-muted no-dot ms-1">System</span> }<span class="d-block faint small fw-normal">@r.Description</span></span>
+            <span class="faint small fw-normal">@r.UserCount users · @r.Permissions.Count permissions <i data-lucide="chevron-down"></i></span>
+        </button>
+        <div class="collapse" id="role-@r.Id" data-bs-parent="#roles">
+            <div class="px-3 pb-3">
+                @if (locked) { <div class="alert alert-info"><i data-lucide="lock"></i><div>Super Administrator always has every permission.</div></div> }
+                <form asp-action="SavePermissions" asp-route-id="@r.Id" method="post">
+                    <div class="row g-3">
+                        @foreach (var g in groups)
+                        {
+                            <div class="col-md-6 col-xl-4">
+                                <div class="assignment h-100">
+                                    <h4 class="mb-2">@g.Key</h4>
+                                    @foreach (var p in g)
+                                    {
+                                        var id = $"p-{r.Id}-{p.Name.Replace(".", "-")}";
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="permissions" value="@p.Name" id="@id" checked="@r.Permissions.Contains(p.Name)" disabled="@locked" />
+                                            <label class="form-check-label" for="@id">@p.Description <span class="faint code d-block">@p.Name</span></label>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    @if (!locked) { <button class="btn btn-primary mt-3" type="submit"><i data-lucide="save"></i> Save permissions</button> }
+                </form>
+            </div>
+        </div>
+    </div>
+}
+</div>

@@ -1,0 +1,63 @@
+@model IReadOnlyList<IIPL.Application.Field.FieldAssignmentDto>
+@{
+    ViewData["Title"] = "Field assignments";
+    ViewData["Subtitle"] = "Assign visits, follow progress and review completed visits";
+    var status = (IIPL.Domain.Field.FieldAssignmentStatus?)ViewBag.Status;
+    var from = (DateOnly?)ViewBag.From;
+    var to = (DateOnly?)ViewBag.To;
+}
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-3"><label class="form-label" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        <div class="col-sm-6 col-lg-3"><label class="form-label" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="status">Status</label>
+            <select class="form-select" id="status" name="status">
+                <option value="">All</option>
+                @foreach (var s in Enum.GetValues<IIPL.Domain.Field.FieldAssignmentStatus>())
+                {
+                    <option value="@s" selected="@(status == s)">@s</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-3 d-flex gap-2">
+            <button class="btn btn-ghost flex-fill" type="submit"><i data-lucide="filter"></i> Filter</button>
+            <a class="btn btn-primary flex-fill" asp-action="Create"><i data-lucide="plus"></i> New</a>
+        </div>
+    </form>
+</div>
+<div class="panel">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="route"></i><div>No field assignments match. Create one to send an employee on a visit.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-hover">
+                <thead><tr><th>Date</th><th>Employee</th><th>Destination</th><th>Purpose</th><th>Status</th><th>Visit</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td>@a.ExpectedDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)<div class="faint small">@a.ExpectedStartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture)</div></td>
+                        <td><strong>@a.AssigneeName</strong><div class="faint small">@a.AssigneeCode</div></td>
+                        <td>@a.DestinationName</td>
+                        <td class="small muted" style="max-width:260px">@a.Purpose</td>
+                        <td><partial name="_StatusPill" model="@a.Status.ToString()" /></td>
+                        <td class="small">
+                            @if (a.Visit is { } v)
+                            {
+                                <span>@IndiaTime.Format(v.CheckInUtc, "hh:mm tt") – @(v.CheckOutUtc is null ? "now" : IndiaTime.Format(v.CheckOutUtc, "hh:mm tt"))</span>
+                                @if (v.CheckInRiskFlags != IIPL.Domain.Attendance.RiskFlags.None) { <span class="pill pill-danger no-dot">Flagged</span> }
+                            }
+                            else { <span class="faint">—</span> }
+                        </td>
+                        <td><a class="btn btn-ghost btn-sm" asp-action="Details" asp-route-id="@a.Id"><i data-lucide="arrow-up-right"></i></a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

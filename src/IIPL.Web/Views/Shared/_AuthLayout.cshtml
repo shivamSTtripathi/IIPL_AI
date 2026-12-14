@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · IIPL Attendance</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+</head>
+<body class="auth-body">
+<div class="auth-wrap">
+    <section class="auth-hero d-none d-lg-flex">
+        <div>
+            <span class="brand-mark lg">II</span>
+            <h1>IIPL Attendance Intelligence</h1>
+            <p>Transparent, location-verified attendance for office and field teams.</p>
+            <ul class="hero-points">
+                <li><i data-lucide="map-pin-check"></i> Geofenced punch in and out, only when you press the button</li>
+                <li><i data-lucide="activity"></i> Live dashboards for managers, scoped to their teams</li>
+                <li><i data-lucide="shield-check"></i> Every sensitive action is audited</li>
+            </ul>
+        </div>
+        <small>Times shown in India Standard Time</small>
+    </section>
+    <section class="auth-panel">
+        <button class="icon-btn theme-corner" id="theme-toggle" type="button" aria-label="Toggle theme"><i data-lucide="sun-moon"></i></button>
+        @RenderBody()
+    </section>
+</div>
+<div class="toast-stack" id="toast-stack"></div>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

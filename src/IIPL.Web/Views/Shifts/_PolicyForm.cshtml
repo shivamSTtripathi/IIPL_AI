@@ -1,0 +1,28 @@
+@model IIPL.Application.Scheduling.PolicyDto?
+@{
+    var p = Model;
+    var key = p?.Id.ToString(CultureInfo.InvariantCulture) ?? "new";
+}
+<form asp-action="SavePolicy" method="post" class="row g-2 align-items-end">
+    <input type="hidden" name="Id" value="@p?.Id" />
+    <div class="col-md-4"><label class="form-label">Name</label><input class="form-control" name="Name" value="@p?.Name" maxlength="100" required /></div>
+    <div class="col-md-4">
+        <label class="form-label">Office punch outside the geofence</label>
+        <select class="form-select" name="OutsideGeofenceAction">
+            <option value="Reject" selected="@(p is null || p.OutsideGeofenceAction == IIPL.Domain.Scheduling.OutsideGeofenceAction.Reject)">Refuse the punch</option>
+            <option value="AllowWithFlag" selected="@(p?.OutsideGeofenceAction == IIPL.Domain.Scheduling.OutsideGeofenceAction.AllowWithFlag)">Accept and flag for review</option>
+        </select>
+    </div>
+    <div class="col-md-4"><label class="form-label">Minimum minutes between in and out</label><input class="form-control" type="number" min="0" max="120" name="MinMinutesBetweenCheckInAndOut" value="@(p?.MinMinutesBetweenCheckInAndOut ?? 1)" /></div>
+    <div class="col-md-9">
+        @foreach (var (name, label, value) in new[] { ("AllowOfficeGps", "Office GPS punch", p?.AllowOfficeGps ?? true), ("AllowField", "Field visits", p?.AllowField ?? false), ("AllowRemote", "Remote / WFH", p?.AllowRemote ?? false), ("AllowCheckInOnOffDays", "Punch on off days", p?.AllowCheckInOnOffDays ?? true) })
+        {
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="@name" value="true" id="@name-@key" checked="@value" />
+                <input type="hidden" name="@name" value="false" />
+                <label class="form-check-label" for="@name-@key">@label</label>
+            </div>
+        }
+    </div>
+    <div class="col-md-3 text-md-end"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> @(p is null ? "Add policy" : "Save")</button></div>
+</form>

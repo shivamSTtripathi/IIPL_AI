@@ -1,0 +1,17 @@
+@{
+    ViewData["Title"] = "Location privacy notice";
+    if (User.Identity?.IsAuthenticated != true) { Layout = "_AuthLayout"; }
+}
+<div class="@(User.Identity?.IsAuthenticated == true ? "panel" : "auth-card") " style="max-width:820px">
+    <p class="faint small">Notice version @IIPL.Domain.Privacy.LocationConsent.CurrentNoticeVersion</p>
+    <h2 class="h4 mb-3">How IIPL uses your location</h2>
+    <ul class="muted">
+        <li class="mb-2"><strong>When:</strong> your location is read only at the moment you press <em>Punch in</em>, <em>Punch out</em>, or a field visit check-in or check-out button. There is no background or continuous tracking, and nothing is collected when the app is closed.</li>
+        <li class="mb-2"><strong>What:</strong> latitude, longitude, the accuracy reported by your device, the time, and a random reference for this browser so a change of device can be noticed. No camera, microphone, contacts or keystrokes are ever accessed.</li>
+        <li class="mb-2"><strong>Why:</strong> to confirm you are at the office (inside its geofence) or at an assigned field destination, which is how attendance is verified.</li>
+        <li class="mb-2"><strong>Who sees it:</strong> you can see your own records. Your reporting manager, HR and administrators can see your attendance status; exact coordinates are shown only to roles that are allowed to see them, and every such view is recorded in the audit log.</li>
+        <li class="mb-2"><strong>Accuracy:</strong> browser GPS can be inaccurate indoors. If your location is poor or outside the office area, punch-in is refused or flagged for review, and you can ask your manager to correct the record.</li>
+        <li class="mb-2"><strong>Retention:</strong> attendance and location records are kept as long as company policy and law require, then deleted or anonymised.</li>
+    </ul>
+    <p class="muted mb-0">You will be asked to acknowledge this notice before your first punch. Questions? Contact HR.</p>
+</div>

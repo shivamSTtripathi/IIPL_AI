@@ -1,0 +1,67 @@
+@model EmployeeFormModel
+@{
+    ViewData["Title"] = Model.IsNew ? "Add employee" : $"Edit {Model.FirstName} {Model.LastName}";
+    var l = (IIPL.Application.Employees.EmployeeLookups)ViewBag.Lookups;
+    var canAdmins = await UserCtx.CanAsync(Permissions.System.ManageAdministrators);
+}
+<form method="post" asp-action="@(Model.IsNew ? "Create" : "Edit")" asp-route-id="@(Model.IsNew ? null : Model.Id)">
+    <input type="hidden" asp-for="RowVersion" />
+    <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+    <div class="row g-4">
+        <div class="col-xl-6">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="user"></i> Personal</h2><span class="code faint">@(Model.IsNew ? $"Code will be {ViewBag.NextCode}" : Model.EmployeeCode)</span></div>
+                <div class="row g-3">
+                    <div class="col-sm-6"><label asp-for="FirstName" class="form-label">First name</label><input asp-for="FirstName" class="form-control" maxlength="60" /></div>
+                    <div class="col-sm-6"><label asp-for="LastName" class="form-label">Last name</label><input asp-for="LastName" class="form-control" maxlength="60" /></div>
+                    <div class="col-sm-7"><label asp-for="Email" class="form-label">Work email</label><input asp-for="Email" class="form-control" type="email" /><div class="form-text">Also used as the sign-in name.</div></div>
+                    <div class="col-sm-5"><label asp-for="Mobile" class="form-label">Mobile</label><input asp-for="Mobile" class="form-control" /></div>
+                    <div class="col-sm-6"><label asp-for="DateOfJoining" class="form-label">Date of joining</label><input asp-for="DateOfJoining" class="form-control" type="date" /></div>
+                    <div class="col-sm-6">
+                        <label asp-for="EmploymentType" class="form-label">Employment type</label>
+                        <select asp-for="EmploymentType" class="form-select" asp-items="Html.GetEnumSelectList<IIPL.Domain.Organization.EmploymentType>()"></select>
+                    </div>
+                </div>
+                @if (Model.IsNew)
+                {
+                    <hr class="my-4" />
+                    <div class="panel-head"><h3><i data-lucide="key-round"></i> Sign-in account</h3></div>
+                    <div class="mb-3">
+                        <label asp-for="InitialPassword" class="form-label">Initial password</label>
+                        <input asp-for="InitialPassword" class="form-control" type="password" autocomplete="new-password" />
+                        <div class="form-text">Share it privately. The employee must change it at first sign-in.</div>
+                    </div>
+                    <label class="form-label">Roles</label>
+                    <div class="row">
+                        @foreach (var r in l.Roles)
+                        {
+                            var privileged = IIPL.Application.Authorization.SystemRoles.Privileged.Contains(r);
+                            <div class="col-sm-6"><div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="Roles" value="@r" id="role-@r.Replace(" ", "")" checked="@Model.Roles.Contains(r)" disabled="@(privileged && !canAdmins)" />
+                                <label class="form-check-label" for="role-@r.Replace(" ", "")">@r</label>
+                            </div></div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="briefcase"></i> Work assignment</h2></div>
+                <div class="row g-3">
+                    <div class="col-sm-6"><label asp-for="DepartmentId" class="form-label">Department</label><select asp-for="DepartmentId" class="form-select" asp-items="@(new SelectList(l.Departments, "Id", "Name"))"><option value="0">Select…</option></select></div>
+                    <div class="col-sm-6"><label asp-for="DesignationId" class="form-label">Designation</label><select asp-for="DesignationId" class="form-select" asp-items="@(new SelectList(l.Designations, "Id", "Name"))"><option value="0">Select…</option></select></div>
+                    <div class="col-sm-6"><label asp-for="BranchId" class="form-label">Branch</label><select asp-for="BranchId" class="form-select" asp-items="@(new SelectList(l.Branches, "Id", "Name"))"><option value="">—</option></select></div>
+                    <div class="col-sm-6"><label asp-for="ManagerId" class="form-label">Reporting manager</label><select asp-for="ManagerId" class="form-select" asp-items="@(new SelectList(l.Managers.Where(m => m.Id != Model.Id), "Id", "Name"))"><option value="">— None —</option></select></div>
+                    <div class="col-sm-6"><label asp-for="ShiftId" class="form-label">Shift</label><select asp-for="ShiftId" class="form-select" asp-items="@(new SelectList(l.Shifts, "Id", "Name"))"></select></div>
+                    <div class="col-sm-6"><label asp-for="AttendancePolicyId" class="form-label">Attendance policy</label><select asp-for="AttendancePolicyId" class="form-select" asp-items="@(new SelectList(l.Policies, "Id", "Name"))"></select></div>
+                    <div class="col-12"><label asp-for="OfficeLocationId" class="form-label">Office location (geofence)</label><select asp-for="OfficeLocationId" class="form-select" asp-items="@(new SelectList(l.Offices, "Id", "Name"))"><option value="">— None (field or remote only) —</option></select></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <a class="btn btn-ghost" asp-action="@(Model.IsNew ? "Index" : "Details")" asp-route-id="@(Model.IsNew ? null : Model.Id)">Cancel</a>
+        <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> @(Model.IsNew ? "Create employee" : "Save changes")</button>
+    </div>
+</form>

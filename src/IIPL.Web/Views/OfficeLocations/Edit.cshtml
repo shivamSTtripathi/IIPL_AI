@@ -1,0 +1,44 @@
+@model IIPL.Application.Locations.OfficeLocationInput
+@{
+    ViewData["Title"] = Model.Id is null ? "Add office" : "Edit " + Model.Name;
+    var branches = (IReadOnlyList<IIPL.Application.Organization.BranchDto>)ViewBag.Branches;
+    var inv = CultureInfo.InvariantCulture;
+}
+<form asp-action="Edit" method="post">
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="RowVersion" value="@(Model.RowVersion is null ? "" : Convert.ToBase64String(Model.RowVersion))" />
+    <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+    <div class="row g-4">
+        <div class="col-xl-4">
+            <div class="panel">
+                <div class="mb-3"><label class="form-label" for="Name">Office name</label><input class="form-control" id="Name" name="Name" value="@Model.Name" maxlength="100" /></div>
+                <div class="mb-3"><label class="form-label" for="Address">Address</label><textarea class="form-control" id="Address" name="Address" rows="2" maxlength="300">@Model.Address</textarea></div>
+                <div class="mb-3"><label class="form-label" for="BranchId">Branch</label>
+                    <select class="form-select" id="BranchId" name="BranchId"><option value="">—</option>@foreach (var b in branches) { <option value="@b.Id" selected="@(Model.BranchId == b.Id)">@b.Name</option> }</select></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><label class="form-label" for="Latitude">Latitude</label><input class="form-control" id="Latitude" name="Latitude" value="@(Model.Latitude == 0 ? "" : Model.Latitude.ToString(inv))" inputmode="decimal" /></div>
+                    <div class="col-6"><label class="form-label" for="Longitude">Longitude</label><input class="form-control" id="Longitude" name="Longitude" value="@(Model.Longitude == 0 ? "" : Model.Longitude.ToString(inv))" inputmode="decimal" /></div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6"><label class="form-label" for="RadiusMeters">Radius (m)</label><input class="form-control" type="number" min="20" max="2000" id="RadiusMeters" name="RadiusMeters" value="@Model.RadiusMeters" /></div>
+                    <div class="col-6"><label class="form-label" for="MaxAccuracyMeters">Max GPS error (m)</label><input class="form-control" type="number" min="5" max="1000" id="MaxAccuracyMeters" name="MaxAccuracyMeters" value="@Model.MaxAccuracyMeters" /></div>
+                </div>
+                <p class="faint small">Punches with a reported GPS error above the maximum are not counted as inside. Indoors, phones often report 20–60 m.</p>
+                <div class="d-flex gap-2">
+                    <a class="btn btn-ghost" asp-action="Index">Cancel</a>
+                    <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Save</button>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-8">
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="map"></i> Pick the office position</h2><button class="btn btn-ghost btn-sm" type="button" id="use-me"><i data-lucide="locate-fixed"></i> Use my location</button></div>
+                <div class="map" style="height:480px" data-geo-picker data-lat-input="#Latitude" data-lng-input="#Longitude" data-radius-input="#RadiusMeters" data-use-me="#use-me"></div>
+                <p class="faint small mt-2 mb-0">Click the map or drag the pin. The shaded circle is the accepted area.</p>
+            </div>
+        </div>
+    </div>
+</form>
+@section Styles { <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" /> }
+@section Vendor { <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script> }
+@section Scripts { <script src="~/js/maps.js" asp-append-version="true"></script> }

@@ -1,0 +1,29 @@
+@model IIPL.Application.Scheduling.ShiftDto?
+@{
+    var s = Model;
+    var inv = CultureInfo.InvariantCulture;
+    var days = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+    var off = s?.WeeklyOffDays ?? IIPL.Domain.Scheduling.WeekDays.Sunday;
+    var key = s?.Id.ToString(inv) ?? "new";
+}
+<form asp-action="SaveShift" method="post" class="row g-2 align-items-end">
+    <input type="hidden" name="Id" value="@s?.Id" />
+    <div class="col-md-3"><label class="form-label">Name</label><input class="form-control" name="Name" value="@s?.Name" maxlength="100" required /></div>
+    <div class="col-6 col-md-2"><label class="form-label">Start</label><input class="form-control" type="time" name="StartTime" value="@((s?.StartTime ?? new TimeOnly(10, 0)).ToString("HH:mm", inv))" /></div>
+    <div class="col-6 col-md-2"><label class="form-label">End</label><input class="form-control" type="time" name="EndTime" value="@((s?.EndTime ?? new TimeOnly(18, 0)).ToString("HH:mm", inv))" /></div>
+    <div class="col-4 col-md-1"><label class="form-label">Grace</label><input class="form-control" type="number" min="0" max="120" name="GraceMinutes" value="@(s?.GraceMinutes ?? 10)" /></div>
+    <div class="col-4 col-md-2"><label class="form-label">Half-day below (min)</label><input class="form-control" type="number" min="1" name="HalfDayThresholdMinutes" value="@(s?.HalfDayThresholdMinutes ?? 240)" /></div>
+    <div class="col-4 col-md-2"><label class="form-label">Break (min)</label><input class="form-control" type="number" min="0" name="BreakMinutes" value="@(s?.BreakMinutes ?? 60)" /></div>
+    <input type="hidden" name="WeeklyOffDays" value="None" />
+    <div class="col-md-9">
+        <label class="form-label d-block">Weekly off</label>
+        @foreach (var d in days)
+        {
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" name="offDays" value="@d" id="off-@key-@d" checked="@IIPL.Domain.Scheduling.WeekDaysExtensions.Contains(off, d)" />
+                <label class="form-check-label" for="off-@key-@d">@d.ToString()[..3]</label>
+            </div>
+        }
+    </div>
+    <div class="col-md-3 text-md-end"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> @(s is null ? "Add shift" : "Save")</button></div>
+</form>

@@ -1,0 +1,33 @@
+@model string
+@{
+    var (label, css) = Model switch
+    {
+        "Present" => ("Present", "pill-success"),
+        "Late" => ("Late", "pill-warning"),
+        "HalfDay" => ("Half day", "pill-warning"),
+        "Absent" => ("Absent", "pill-danger"),
+        "FieldDuty" => ("Field duty", "pill-info"),
+        "WorkFromHome" => ("Work from home", "pill-info"),
+        "Incomplete" => ("Incomplete", "pill-danger"),
+        "WeeklyOff" => ("Weekly off", "pill-muted"),
+        "Holiday" => ("Holiday", "pill-muted"),
+        "OnLeave" => ("On leave", "pill-muted"),
+        "Assigned" => ("Assigned", "pill-accent"),
+        "Accepted" => ("Accepted", "pill-info"),
+        "InProgress" => ("In progress", "pill-info"),
+        "Completed" => ("Completed – to review", "pill-warning"),
+        "Approved" => ("Approved", "pill-success"),
+        "Rejected" => ("Rejected", "pill-danger"),
+        "Declined" => ("Declined", "pill-danger"),
+        "Cancelled" => ("Cancelled", "pill-muted"),
+        "Missed" => ("Missed", "pill-danger"),
+        "Pending" => ("Pending review", "pill-warning"),
+        "Active" => ("Active", "pill-success"),
+        "Probation" => ("Probation", "pill-info"),
+        "Notice" => ("Notice period", "pill-warning"),
+        "Suspended" => ("Suspended", "pill-danger"),
+        "Exited" => ("Exited", "pill-muted"),
+        _ => (Model, "pill-muted"),
+    };
+}
+<span class="pill @css">@label</span>

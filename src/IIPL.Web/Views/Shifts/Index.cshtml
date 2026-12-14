@@ -1,0 +1,53 @@
+@model IReadOnlyList<IIPL.Application.Scheduling.ShiftDto>
+@{
+    ViewData["Title"] = "Shifts & policies";
+    ViewData["Subtitle"] = "Working hours, grace time and how attendance may be marked";
+    var policies = (IReadOnlyList<IIPL.Application.Scheduling.PolicyDto>)ViewBag.Policies;
+    var canManage = await UserCtx.CanAsync(Permissions.Shifts.Manage);
+    var inv = CultureInfo.InvariantCulture;
+}
+<div class="panel mb-4">
+    <div class="panel-head"><h2><i data-lucide="clock-3"></i> Shifts</h2><span class="faint small">Overnight shifts are not supported yet.</span></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Name</th><th>Hours</th><th>Grace</th><th>Half day below</th><th>Break</th><th>Weekly off</th><th>Employees</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var s in Model)
+        {
+            <tr>
+                <td><strong>@s.Name</strong> @if (s.IsDefault) { <span class="pill pill-accent no-dot">Default</span> }</td>
+                <td>@s.StartTime.ToString("hh:mm tt", inv) – @s.EndTime.ToString("hh:mm tt", inv)</td>
+                <td>@s.GraceMinutes min</td><td>@(s.HalfDayThresholdMinutes / 60.0) h</td><td>@s.BreakMinutes min</td>
+                <td>@s.WeeklyOffDays</td><td>@s.EmployeeCount</td>
+                <td>@if (canManage) { <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#shift-@s.Id"><i data-lucide="pencil"></i></button> }</td>
+            </tr>
+            @if (canManage) { <tr class="collapse" id="shift-@s.Id"><td colspan="8"><partial name="_ShiftForm" model="s" /></td></tr> }
+        }
+        </tbody>
+    </table></div>
+    @if (canManage) { <hr /><h3 class="h6 mb-3">Add a shift</h3><partial name="_ShiftForm" model="(IIPL.Application.Scheduling.ShiftDto?)null" /> }
+</div>
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="scale"></i> Attendance policies</h2></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Name</th><th>Methods allowed</th><th>Outside geofence</th><th>Off days</th><th>Employees</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var p in policies)
+        {
+            var methods = new List<string>();
+            if (p.AllowOfficeGps) { methods.Add("Office GPS"); }
+            if (p.AllowField) { methods.Add("Field"); }
+            if (p.AllowRemote) { methods.Add("Remote"); }
+            <tr>
+                <td><strong>@p.Name</strong> @if (p.IsDefault) { <span class="pill pill-accent no-dot">Default</span> }</td>
+                <td>@string.Join(", ", methods)</td>
+                <td>@(p.OutsideGeofenceAction == IIPL.Domain.Scheduling.OutsideGeofenceAction.Reject ? "Refused" : "Accepted with flag")</td>
+                <td>@(p.AllowCheckInOnOffDays ? "Allowed" : "Not allowed")</td>
+                <td>@p.EmployeeCount</td>
+                <td>@if (canManage) { <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#policy-@p.Id"><i data-lucide="pencil"></i></button> }</td>
+            </tr>
+            @if (canManage) { <tr class="collapse" id="policy-@p.Id"><td colspan="6"><partial name="_PolicyForm" model="p" /></td></tr> }
+        }
+        </tbody>
+    </table></div>
+    @if (canManage) { <hr /><h3 class="h6 mb-3">Add a policy</h3><partial name="_PolicyForm" model="(IIPL.Application.Scheduling.PolicyDto?)null" /> }
+</div>

@@ -1,0 +1,107 @@
+@model IIPL.Application.Attendance.EmployeeAttendanceDto
+@{
+    var isSelf = ViewBag.IsSelf == true;
+    ViewData["Title"] = isSelf ? "My attendance history" : Model.EmployeeName;
+    ViewData["Subtitle"] = isSelf ? "Your daily records and every punch" : $"{Model.EmployeeCode} · attendance records";
+    var from = (DateOnly)ViewBag.From;
+    var to = (DateOnly)ViewBag.To;
+    string Hm(int m) => $"{m / 60}h {m % 60:00}m";
+    string Method(IIPL.Domain.Attendance.AttendanceMethod? m) => m switch
+    {
+        IIPL.Domain.Attendance.AttendanceMethod.OfficeGps => "Office GPS",
+        IIPL.Domain.Attendance.AttendanceMethod.Field => "Field visit",
+        IIPL.Domain.Attendance.AttendanceMethod.Remote => "Remote",
+        null => "—",
+        _ => m.ToString()!,
+    };
+    var worked = Model.Days.Sum(d => d.WorkedMinutes);
+    var mapPoints = Model.LocationsVisible
+        ? Model.Events.Where(e => e.Latitude.HasValue && e.Longitude.HasValue).Select(e => new { lat = e.Latitude, lng = e.Longitude, type = e.EventType.ToString(), at = IndiaTime.Format(e.OccurredAtUtc), geo = e.GeofenceStatus.ToString() }).ToList()
+        : null;
+}
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-sm-4 col-lg-3"><label class="form-label" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        <div class="col-sm-4 col-lg-3"><label class="form-label" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        <div class="col-sm-4 col-lg-2"><button class="btn btn-primary w-100" type="submit"><i data-lucide="filter"></i> Apply</button></div>
+        <div class="col-lg-4 text-lg-end faint small">Up to 93 days per view</div>
+    </form>
+</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="kpi success"><div class="kpi-label"><i data-lucide="circle-check"></i>Days present</div><div class="kpi-value">@Model.Days.Count(d => d.Status is IIPL.Domain.Attendance.AttendanceStatus.Present or IIPL.Domain.Attendance.AttendanceStatus.Late or IIPL.Domain.Attendance.AttendanceStatus.FieldDuty or IIPL.Domain.Attendance.AttendanceStatus.WorkFromHome)</div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi warning"><div class="kpi-label"><i data-lucide="alarm-clock"></i>Late days</div><div class="kpi-value">@Model.Days.Count(d => d.LateMinutes > 0)</div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi danger"><div class="kpi-label"><i data-lucide="circle-x"></i>Absent / incomplete</div><div class="kpi-value">@Model.Days.Count(d => d.Status is IIPL.Domain.Attendance.AttendanceStatus.Absent or IIPL.Domain.Attendance.AttendanceStatus.Incomplete)</div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi info"><div class="kpi-label"><i data-lucide="timer"></i>Hours worked</div><div class="kpi-value">@((worked / 60.0).ToString("0.#", CultureInfo.InvariantCulture))</div></div></div>
+</div>
+<div class="row g-4">
+    <div class="@(mapPoints is { Count: > 0 } ? "col-xl-7" : "col-12")">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="calendar-days"></i> Daily records</h2></div>
+            @if (Model.Days.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="calendar-x"></i><div>No attendance records in this period.</div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table table-hover">
+                        <thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Late</th><th>Early leave</th><th>Method</th></tr></thead>
+                        <tbody>
+                        @foreach (var d in Model.Days.OrderByDescending(d => d.Date))
+                        {
+                            <tr>
+                                <td class="nowrap">@d.Date.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)</td>
+                                <td><partial name="_StatusPill" model="@d.Status.ToString()" /> @if (d.HasRiskFlags) { <span class="pill pill-danger no-dot" title="Location or device signals need review">Review</span> }</td>
+                                <td>@IndiaTime.Format(d.FirstCheckInUtc, "hh:mm tt")</td>
+                                <td>@(d.IsCheckedIn ? "Working" : IndiaTime.Format(d.LastCheckOutUtc, "hh:mm tt"))</td>
+                                <td>@Hm(d.WorkedMinutes)</td>
+                                <td>@(d.LateMinutes > 0 ? $"{d.LateMinutes} min" : "—")</td>
+                                <td>@(d.EarlyLeaveMinutes > 0 ? $"{d.EarlyLeaveMinutes} min" : "—")</td>
+                                <td>@Method(d.Method)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+    @if (mapPoints is { Count: > 0 })
+    {
+        <div class="col-xl-5">
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="map"></i> Punch locations</h2><span class="faint small">@(isSelf ? "Only you and authorised roles see this" : "This view is recorded in the audit log")</span></div>
+                <div class="map" id="punch-map" data-points="@System.Text.Json.JsonSerializer.Serialize(mapPoints)"></div>
+            </div>
+        </div>
+    }
+    <div class="col-12">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="list"></i> Punch log</h2><span class="faint small">Every punch is kept; daily records are calculated from these.</span></div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Time (IST)</th><th>Type</th><th>Method</th><th>Geofence</th><th>Distance</th><th>GPS accuracy</th><th>Verification</th><th>Signals</th>@if (Model.LocationsVisible) { <th>Coordinates</th> }</tr></thead>
+                    <tbody>
+                    @foreach (var e in Model.Events.OrderByDescending(e => e.OccurredAtUtc))
+                    {
+                        <tr>
+                            <td class="nowrap">@IndiaTime.Format(e.OccurredAtUtc)</td>
+                            <td>@(e.EventType == IIPL.Domain.Attendance.AttendanceEventType.CheckIn ? "In" : e.EventType == IIPL.Domain.Attendance.AttendanceEventType.CheckOut ? "Out" : e.EventType.ToString())</td>
+                            <td>@Method(e.Method)</td>
+                            <td>@e.GeofenceStatus</td>
+                            <td>@(e.DistanceMeters is { } dm ? $"{dm:0} m" : "—")</td>
+                            <td>@(e.AccuracyMeters is { } am ? $"±{am:0} m" : "—")</td>
+                            <td>@e.VerificationStatus</td>
+                            <td>@(e.RiskFlags == IIPL.Domain.Attendance.RiskFlags.None ? "—" : e.RiskFlags.ToString())</td>
+                            @if (Model.LocationsVisible) { <td class="code">@(e.Latitude is null ? "—" : $"{e.Latitude:0.000000}, {e.Longitude:0.000000}")</td> }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+@section Styles { @if (mapPoints is { Count: > 0 }) { <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" /> } }
+@section Vendor { @if (mapPoints is { Count: > 0 }) { <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script> } }
+@section Scripts { @if (mapPoints is { Count: > 0 }) { <script src="~/js/maps.js" asp-append-version="true"></script> } }

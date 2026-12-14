@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/IIPL.API/IIPL.API.csproj" />
+    <Project Path="src/IIPL.Application/IIPL.Application.csproj" />
+    <Project Path="src/IIPL.Domain/IIPL.Domain.csproj" />
+    <Project Path="src/IIPL.Infrastructure/IIPL.Infrastructure.csproj" />
+    <Project Path="src/IIPL.Shared/IIPL.Shared.csproj" />
+    <Project Path="src/IIPL.Web/IIPL.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IIPL.ArchitectureTests/IIPL.ArchitectureTests.csproj" />
+    <Project Path="tests/IIPL.IntegrationTests/IIPL.IntegrationTests.csproj" />
+    <Project Path="tests/IIPL.UnitTests/IIPL.UnitTests.csproj" />
+    <Project Path="tests/IIPL.Web.Tests/IIPL.Web.Tests.csproj" />
+  </Folder>
+</Solution>

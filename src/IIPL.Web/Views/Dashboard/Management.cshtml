@@ -1,0 +1,94 @@
+@{
+    ViewData["Title"] = "Live dashboard";
+    ViewData["Subtitle"] = "Who is in, who is late, and who is in the field — updated live";
+    var departments = (IReadOnlyList<IIPL.Application.Organization.DepartmentDto>)ViewBag.Departments;
+}
+<div id="mgmt-page">
+    <div class="panel mb-4 py-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="f-date">Date</label>
+                <input type="date" class="form-control" id="f-date" />
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="f-dept">Department</label>
+                <select class="form-select" id="f-dept">
+                    <option value="">All in my scope</option>
+                    @foreach (var d in departments) { <option value="@d.Id">@d.Name</option> }
+                </select>
+            </div>
+            <div class="col-lg-6 d-flex align-items-center justify-content-lg-end gap-2 flex-wrap">
+                <span class="pill pill-accent no-dot" id="scope-label">Scope: …</span>
+                <span class="faint small" id="updated-at"></span>
+                <button class="btn btn-ghost btn-sm" id="refresh" type="button"><i data-lucide="refresh-cw"></i> Refresh</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi"><div class="kpi-label"><i data-lucide="users"></i>Employees</div><div class="kpi-value" id="k-total">–</div><div class="kpi-sub">in scope</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi success"><div class="kpi-label"><i data-lucide="user-check"></i>Present</div><div class="kpi-value" id="k-present">–</div><div class="kpi-sub" id="k-present-pct">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi warning"><div class="kpi-label"><i data-lucide="alarm-clock"></i>Late</div><div class="kpi-value" id="k-late">–</div><div class="kpi-sub" id="k-halfday">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi danger"><div class="kpi-label"><i data-lucide="user-x"></i>Absent</div><div class="kpi-value" id="k-absent">–</div><div class="kpi-sub" id="k-notyet">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi"><div class="kpi-label"><i data-lucide="building-2"></i>In office now</div><div class="kpi-value" id="k-office">–</div><div class="kpi-sub" id="k-off">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi info"><div class="kpi-label"><i data-lucide="map-pinned"></i>In field now</div><div class="kpi-value" id="k-field">–</div><div class="kpi-sub" id="k-review">&nbsp;</div></div></div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-xl-8">
+            <div class="panel h-100">
+                <div class="panel-head">
+                    <h2><i data-lucide="trending-up"></i> Attendance trend</h2>
+                    <select class="form-select form-select-sm w-auto" id="f-days"><option value="14">14 days</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option></select>
+                </div>
+                <div class="chart" id="chart-trend"></div>
+            </div>
+        </div>
+        <div class="col-xl-4">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="pie-chart"></i> Today's mix</h2></div>
+                <div class="chart" id="chart-mix"></div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="bar-chart-3"></i> By department</h2></div>
+                <div class="chart sm" id="chart-dept"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-head">
+            <h2><i data-lucide="activity"></i> Employee activity</h2>
+            <div class="d-flex gap-2 flex-wrap">
+                <input class="form-control form-control-sm" style="width:200px" id="f-search" placeholder="Search name or code" />
+                <select class="form-select form-select-sm w-auto" id="f-status">
+                    <option value="">All statuses</option>
+                    <option value="NotCheckedIn">Not checked in</option>
+                    <option value="Present">Present</option>
+                    <option value="Late">Late</option>
+                    <option value="HalfDay">Half day</option>
+                    <option value="FieldDuty">Field duty</option>
+                    <option value="Absent">Absent</option>
+                    <option value="Incomplete">Incomplete</option>
+                    <option value="WeeklyOff">Weekly off</option>
+                </select>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="table table-hover">
+                <thead><tr><th>Employee</th><th>Department</th><th>Status</th><th>In</th><th>Out</th><th>Worked</th><th>Location</th><th>Field</th><th></th></tr></thead>
+                <tbody id="live-body"><tr><td colspan="9" class="faint">Loading…</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@section Vendor {
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+}
+@section Scripts {
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
+    <script src="~/js/pages/management.js" asp-append-version="true"></script>
+}

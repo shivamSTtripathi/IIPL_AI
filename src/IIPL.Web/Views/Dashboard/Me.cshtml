@@ -1,0 +1,102 @@
+@{
+    ViewData["Title"] = "My attendance";
+    ViewData["Subtitle"] = "Punch in and out, and see your day at a glance";
+    var canField = await UserCtx.CanAsync(Permissions.Field.Perform);
+}
+<div id="me-page" data-field="@(canField ? "1" : "0")">
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="panel punch-card h-100">
+                <div class="row g-4 align-items-center">
+                    <div class="col-md-7">
+                        <div class="punch-date" id="me-date">&nbsp;</div>
+                        <div class="punch-time my-2" id="me-clock">--:--</div>
+                        <div class="d-flex flex-wrap gap-2 mb-3" id="me-badges"></div>
+                        <div class="geo-status" id="me-geo"><i data-lucide="map-pin"></i><span>Your location is read only when you press the button.</span></div>
+                    </div>
+                    <div class="col-md-5 text-center">
+                        <button class="punch-btn" id="punch-btn" type="button" disabled>
+                            <i data-lucide="fingerprint"></i><span id="punch-label">Loading…</span>
+                        </button>
+                        <div class="faint small mt-3" id="punch-hint">&nbsp;</div>
+                    </div>
+                </div>
+                <div class="punch-meta mt-4">
+                    <div><small>First in</small><strong id="m-in">—</strong></div>
+                    <div><small>Last out</small><strong id="m-out">—</strong></div>
+                    <div><small>Worked today</small><strong id="m-worked">0h 00m</strong></div>
+                    <div><small>Shift</small><strong id="m-shift">—</strong></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="list-checks"></i> Today's activity</h2></div>
+                <ul class="timeline" id="me-timeline"><li class="faint">No punches yet today.</li></ul>
+                <div class="mt-3" id="me-office"></div>
+            </div>
+        </div>
+
+        @if (canField)
+        {
+            <div class="col-12">
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2><i data-lucide="map-pinned"></i> Field visits</h2>
+                        <a class="btn btn-ghost btn-sm" asp-controller="Field" asp-action="My">Open field visits <i data-lucide="arrow-right"></i></a>
+                    </div>
+                    <div id="me-field" class="faint">Loading…</div>
+                </div>
+            </div>
+        }
+
+        <div class="col-lg-7">
+            <div class="panel h-100">
+                <div class="panel-head">
+                    <h2><i data-lucide="calendar-days"></i> <span id="cal-title">This month</span></h2>
+                    <div class="d-flex gap-2">
+                        <button class="icon-btn" id="cal-prev" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                        <button class="icon-btn" id="cal-next" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+                    </div>
+                </div>
+                <div class="cal-grid mb-3" id="cal-grid"></div>
+                <div class="legend">
+                    <span><i class="st-Present"></i>Present</span><span><i class="st-Late"></i>Late</span><span><i class="st-HalfDay"></i>Half day</span>
+                    <span><i class="st-Absent"></i>Absent</span><span><i class="st-FieldDuty"></i>Field</span><span><i class="st-Incomplete"></i>Incomplete</span><span><i class="st-WeeklyOff"></i>Off</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="row g-3" id="month-kpis">
+                <div class="col-6"><div class="kpi success"><div class="kpi-label"><i data-lucide="circle-check"></i>Present</div><div class="kpi-value" id="k-present">–</div><div class="kpi-sub">days this month</div></div></div>
+                <div class="col-6"><div class="kpi warning"><div class="kpi-label"><i data-lucide="alarm-clock"></i>Late</div><div class="kpi-value" id="k-late">–</div><div class="kpi-sub">days</div></div></div>
+                <div class="col-6"><div class="kpi danger"><div class="kpi-label"><i data-lucide="circle-x"></i>Absent</div><div class="kpi-value" id="k-absent">–</div><div class="kpi-sub">days</div></div></div>
+                <div class="col-6"><div class="kpi info"><div class="kpi-label"><i data-lucide="timer"></i>Worked</div><div class="kpi-value" id="k-hours">–</div><div class="kpi-sub">hours this month</div></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="consent-modal" tabindex="-1" aria-labelledby="consent-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title h5" id="consent-title"><i data-lucide="map-pin"></i> Before your first punch</h2></div>
+            <div class="modal-body">
+                <p>IIPL reads your location <strong>only when you press a punch button</strong>, to confirm you are at the office or your assigned field destination. There is no background tracking.</p>
+                <p class="muted mb-0">Your manager and HR can see your attendance status. Exact coordinates are visible only to authorised roles, and every view is audited. <a asp-controller="Home" asp-action="PrivacyNotice" target="_blank">Read the full notice</a>.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" type="button" data-bs-dismiss="modal">Not now</button>
+                <button class="btn btn-primary" type="button" id="consent-accept"><i data-lucide="check"></i> I understand</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Vendor {
+    <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
+}
+@section Scripts {
+    <script src="~/js/realtime.js" asp-append-version="true"></script>
+    <script src="~/js/pages/me.js" asp-append-version="true"></script>
+}

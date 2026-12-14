@@ -1,0 +1,59 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "My profile";
+    var e = Model.Employee;
+}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="id-card"></i> Employment details</h2></div>
+            @if (e is null)
+            {
+                <div class="empty-state"><i data-lucide="user-x"></i><p>This account is not linked to an employee profile.</p></div>
+            }
+            else
+            {
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <span class="avatar" style="width:56px;height:56px;font-size:1.1rem">@UserCtx.Initials</span>
+                    <div>
+                        <h3 class="h5 mb-1">@e.FirstName @e.LastName</h3>
+                        <div class="muted">@e.Designation · @e.Department</div>
+                    </div>
+                </div>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 faint fw-normal">Employee code</dt><dd class="col-sm-8 code">@e.EmployeeCode</dd>
+                    <dt class="col-sm-4 faint fw-normal">Email</dt><dd class="col-sm-8">@e.Email</dd>
+                    <dt class="col-sm-4 faint fw-normal">Reporting manager</dt><dd class="col-sm-8">@(e.ManagerName ?? "—")</dd>
+                    <dt class="col-sm-4 faint fw-normal">Date of joining</dt><dd class="col-sm-8">@e.DateOfJoining.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</dd>
+                    <dt class="col-sm-4 faint fw-normal">Employment type</dt><dd class="col-sm-8">@e.EmploymentType</dd>
+                    <dt class="col-sm-4 faint fw-normal">Roles</dt><dd class="col-sm-8">@string.Join(", ", e.Roles)</dd>
+                </dl>
+                <p class="faint small mt-3 mb-0">To correct these details, contact HR.</p>
+            }
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="phone"></i> Contact details</h2></div>
+            @if (e is null)
+            {
+                <p class="muted mb-0">Nothing to edit.</p>
+            }
+            else
+            {
+                <form asp-action="Profile" method="post">
+                    <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+                    <div class="mb-3">
+                        <label asp-for="Mobile" class="form-label"></label>
+                        <input asp-for="Mobile" class="form-control" autocomplete="tel" />
+                    </div>
+                    <div class="mb-4">
+                        <label asp-for="EmergencyContact" class="form-label"></label>
+                        <input asp-for="EmergencyContact" class="form-control" placeholder="Name and phone number" />
+                    </div>
+                    <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Save</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

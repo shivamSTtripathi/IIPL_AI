@@ -1,0 +1,85 @@
+@model IIPL.Application.Employees.EmployeeDetailDto
+@{
+    ViewData["Title"] = $"{Model.FirstName} {Model.LastName}";
+    ViewData["Subtitle"] = $"{Model.EmployeeCode} · {Model.Designation} · {Model.Department}";
+    var l = (IIPL.Application.Employees.EmployeeLookups)ViewBag.Lookups;
+    var canManage = await UserCtx.CanAsync(Permissions.Employees.Manage);
+    var canAdmins = await UserCtx.CanAsync(Permissions.System.ManageAdministrators);
+    string Name(IReadOnlyList<IIPL.Application.Organization.LookupItem> items, int? id) => items.FirstOrDefault(i => i.Id == id)?.Name ?? "—";
+}
+<div class="d-flex justify-content-end gap-2 mb-3 flex-wrap">
+    <a class="btn btn-ghost" asp-controller="Attendance" asp-action="Employee" asp-route-id="@Model.Id"><i data-lucide="calendar-days"></i> Attendance</a>
+    @if (canManage) { <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id"><i data-lucide="pencil"></i> Edit</a> }
+</div>
+@if (Model.IsSampleData) { <div class="alert alert-warning"><i data-lucide="flask-conical"></i><div>This is <strong>sample data</strong> created for demonstration. It is not a real employee.</div></div> }
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="id-card"></i> Profile</h2><partial name="_StatusPill" model="@Model.Status.ToString()" /></div>
+            <dl class="row mb-0">
+                <dt class="col-sm-4 faint fw-normal">Email</dt><dd class="col-sm-8">@Model.Email</dd>
+                <dt class="col-sm-4 faint fw-normal">Mobile</dt><dd class="col-sm-8">@(Model.Mobile ?? "—")</dd>
+                <dt class="col-sm-4 faint fw-normal">Emergency contact</dt><dd class="col-sm-8">@(Model.EmergencyContact ?? "—")</dd>
+                <dt class="col-sm-4 faint fw-normal">Joined</dt><dd class="col-sm-8">@Model.DateOfJoining.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</dd>
+                @if (Model.DateOfExit is { } exit) { <dt class="col-sm-4 faint fw-normal">Exited</dt><dd class="col-sm-8">@exit.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture)</dd> }
+                <dt class="col-sm-4 faint fw-normal">Employment type</dt><dd class="col-sm-8">@Model.EmploymentType</dd>
+                <dt class="col-sm-4 faint fw-normal">Reporting manager</dt><dd class="col-sm-8">@(Model.ManagerName ?? "—")</dd>
+                <dt class="col-sm-4 faint fw-normal">Branch</dt><dd class="col-sm-8">@Name(l.Branches, Model.BranchId)</dd>
+                <dt class="col-sm-4 faint fw-normal">Shift</dt><dd class="col-sm-8">@Name(l.Shifts, Model.ShiftId)</dd>
+                <dt class="col-sm-4 faint fw-normal">Attendance policy</dt><dd class="col-sm-8">@Name(l.Policies, Model.AttendancePolicyId)</dd>
+                <dt class="col-sm-4 faint fw-normal">Office geofence</dt><dd class="col-sm-8">@Name(l.Offices, Model.OfficeLocationId)</dd>
+            </dl>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="key-round"></i> Account</h2>
+                @if (Model.UserId is null) { <span class="pill pill-muted">No login</span> }
+                else if (Model.AccountActive == true) { <span class="pill pill-success">Active</span> }
+                else { <span class="pill pill-danger">Disabled</span> }
+            </div>
+            @if (Model.UserId is not null)
+            {
+                <p class="mb-2"><span class="faint">User name:</span> @Model.UserName</p>
+                @if (canManage)
+                {
+                    <form asp-action="Roles" asp-route-id="@Model.Id" method="post" class="mb-3">
+                        <label class="form-label">Roles</label>
+                        <div class="row mb-2">
+                            @foreach (var r in l.Roles)
+                            {
+                                var privileged = IIPL.Application.Authorization.SystemRoles.Privileged.Contains(r);
+                                <div class="col-sm-6"><div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="roles" value="@r" id="r-@r.Replace(" ", "")" checked="@Model.Roles.Contains(r)" disabled="@(privileged && !canAdmins)" />
+                                    <label class="form-check-label" for="r-@r.Replace(" ", "")">@r</label>
+                                    @if (privileged && !canAdmins && Model.Roles.Contains(r)) { <input type="hidden" name="roles" value="@r" /> }
+                                </div></div>
+                            }
+                        </div>
+                        <button class="btn btn-ghost btn-sm" type="submit"><i data-lucide="save"></i> Save roles</button>
+                    </form>
+                    <form asp-action="ResetPassword" asp-route-id="@Model.Id" method="post" class="d-flex gap-2" data-confirm="Reset this employee's password? They will have to change it at next sign-in.">
+                        <input class="form-control form-control-sm" type="password" name="newPassword" placeholder="New temporary password" autocomplete="new-password" />
+                        <button class="btn btn-ghost btn-sm text-nowrap" type="submit">Reset password</button>
+                    </form>
+                }
+                else { <p class="mb-0"><span class="faint">Roles:</span> @string.Join(", ", Model.Roles)</p> }
+            }
+        </div>
+        @if (canManage)
+        {
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="user-cog"></i> Employment status</h2></div>
+                <form asp-action="Status" asp-route-id="@Model.Id" method="post" class="row g-2" data-confirm="Change this employee's employment status? Exited or suspended employees cannot sign in.">
+                    <div class="col-sm-6">
+                        <select class="form-select" name="status">
+                            @foreach (var s in Enum.GetValues<IIPL.Domain.Organization.EmploymentStatus>()) { <option value="@s" selected="@(Model.Status == s)">@s</option> }
+                        </select>
+                    </div>
+                    <div class="col-sm-6"><input class="form-control" type="date" name="dateOfExit" title="Exit date (for Exited)" /></div>
+                    <div class="col-12"><button class="btn btn-ghost btn-sm" type="submit">Update status</button></div>
+                </form>
+            </div>
+        }
+    </div>
+</div>

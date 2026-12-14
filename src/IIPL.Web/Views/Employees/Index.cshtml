@@ -1,0 +1,62 @@
+@model IIPL.Shared.Paging.PagedResult<IIPL.Application.Employees.EmployeeListItem>
+@{
+    ViewData["Title"] = "Employees";
+    ViewData["Subtitle"] = $"{Model.TotalCount} employees in your scope";
+    var lookups = (IIPL.Application.Employees.EmployeeLookups)ViewBag.Lookups;
+    var canManage = await UserCtx.CanAsync(Permissions.Employees.Manage);
+    var status = (IIPL.Domain.Organization.EmploymentStatus?)ViewBag.Status;
+    var deptId = (int?)ViewBag.DepartmentId;
+}
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4"><label class="form-label" for="search">Search</label><input class="form-control" id="search" name="search" value="@ViewBag.Search" placeholder="Name, code, email or mobile" /></div>
+        <div class="col-md-3">
+            <label class="form-label" for="departmentId">Department</label>
+            <select class="form-select" id="departmentId" name="departmentId"><option value="">All</option>
+                @foreach (var d in lookups.Departments) { <option value="@d.Id" selected="@(deptId == d.Id)">@d.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="status">Status</label>
+            <select class="form-select" id="status" name="status"><option value="">All</option>
+                @foreach (var s in Enum.GetValues<IIPL.Domain.Organization.EmploymentStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button class="btn btn-ghost flex-fill" type="submit"><i data-lucide="search"></i> Search</button>
+            @if (canManage) { <a class="btn btn-primary flex-fill" asp-action="Create"><i data-lucide="user-plus"></i> Add</a> }
+        </div>
+    </form>
+</div>
+<div class="panel">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="users"></i><div>No employees match your filters.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-hover">
+                <thead><tr><th>Employee</th><th>Department</th><th>Designation</th><th>Manager</th><th>Status</th><th>Login</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var e in Model.Items)
+                {
+                    <tr>
+                        <td><div class="person"><span class="avatar sm">@string.Concat(e.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])))</span><div><strong>@e.FullName @if (e.IsSampleData) { <span class="sample-badge">Sample</span> }</strong><small>@e.EmployeeCode · @e.Email</small></div></div></td>
+                        <td>@e.Department</td>
+                        <td>@e.Designation</td>
+                        <td>@(e.ManagerName ?? "—")</td>
+                        <td><partial name="_StatusPill" model="@e.Status.ToString()" /></td>
+                        <td>@(e.HasLogin ? "Yes" : "No")</td>
+                        <td class="text-nowrap">
+                            <a class="btn btn-ghost btn-sm" asp-action="Details" asp-route-id="@e.Id" title="Details"><i data-lucide="eye"></i></a>
+                            <a class="btn btn-ghost btn-sm" asp-controller="Attendance" asp-action="Employee" asp-route-id="@e.Id" title="Attendance"><i data-lucide="calendar-days"></i></a>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="@(new PagerModel(Model.Page, Model.TotalPages, Context.Request.Query))" />
+    }
+</div>

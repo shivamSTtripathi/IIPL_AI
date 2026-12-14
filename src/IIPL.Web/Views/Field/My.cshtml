@@ -1,0 +1,95 @@
+@model IReadOnlyList<IIPL.Application.Field.FieldAssignmentDto>
+@{
+    ViewData["Title"] = "My field visits";
+    ViewData["Subtitle"] = "Accept assignments and check in when you reach the destination";
+    var active = Model.Where(a => a.Status is IIPL.Domain.Field.FieldAssignmentStatus.Assigned or IIPL.Domain.Field.FieldAssignmentStatus.Accepted or IIPL.Domain.Field.FieldAssignmentStatus.InProgress)
+        .OrderBy(a => a.ExpectedDate).ThenBy(a => a.ExpectedStartTime).ToList();
+    var past = Model.Except(active).OrderByDescending(a => a.ExpectedDate).ToList();
+}
+<div class="alert alert-info"><i data-lucide="info"></i><div>Your location is read once when you press <strong>Check in</strong> or <strong>Check out</strong>. Nothing is tracked between those moments.</div></div>
+<div class="row g-4" id="field-my">
+    <div class="col-xl-7">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="map-pinned"></i> Upcoming and in progress</h2></div>
+            @if (active.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="coffee"></i><div>No field assignments right now.</div></div>
+            }
+            @foreach (var a in active)
+            {
+                <div class="assignment" data-assignment="@a.Id">
+                    <div class="d-flex justify-content-between gap-2 flex-wrap">
+                        <div>
+                            <h4>@a.DestinationName</h4>
+                            <div class="faint small">@a.ExpectedDate.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture)@(a.ExpectedStartTime is { } s ? " · " + s.ToString("hh:mm tt", CultureInfo.InvariantCulture) : "")@(a.ExpectedEndTime is { } e ? " – " + e.ToString("hh:mm tt", CultureInfo.InvariantCulture) : "") · assigned by @a.AssignedByName</div>
+                        </div>
+                        <partial name="_StatusPill" model="@a.Status.ToString()" />
+                    </div>
+                    <p class="muted my-2">@a.Purpose</p>
+                    @if (!string.IsNullOrEmpty(a.DestinationAddress)) { <div class="small faint mb-2"><i data-lucide="map-pin"></i> @a.DestinationAddress</div> }
+                    <div class="small faint mb-3">@(a.DestinationLatitude.HasValue ? $"Check-in is verified within {a.RadiusMeters} m of the destination." : "No map position was set, so your check-in will be recorded for your manager to review.")</div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        @switch (a.Status)
+                        {
+                            case IIPL.Domain.Field.FieldAssignmentStatus.Assigned:
+                                <button class="btn btn-primary btn-sm" data-act="accept" data-id="@a.Id" type="button"><i data-lucide="check"></i> Accept</button>
+                                <button class="btn btn-ghost btn-sm" data-act="decline" data-id="@a.Id" type="button"><i data-lucide="x"></i> Decline</button>
+                                break;
+                            case IIPL.Domain.Field.FieldAssignmentStatus.Accepted:
+                                <button class="btn btn-primary btn-sm" data-act="check-in" data-id="@a.Id" type="button"><i data-lucide="map-pin-check"></i> Check in at destination</button>
+                                break;
+                            case IIPL.Domain.Field.FieldAssignmentStatus.InProgress:
+                                <span class="pill pill-info no-dot">Checked in at @IndiaTime.Format(a.Visit?.CheckInUtc, "hh:mm tt")</span>
+                                <button class="btn btn-primary btn-sm" data-act="check-out" data-id="@a.Id" type="button"><i data-lucide="flag"></i> Check out</button>
+                                break;
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="history"></i> Recent visits</h2></div>
+            @if (past.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="inbox"></i><div>No past visits yet.</div></div>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead><tr><th>Date</th><th>Destination</th><th>Status</th><th>Time spent</th></tr></thead>
+                        <tbody>
+                        @foreach (var a in past.Take(30))
+                        {
+                            <tr>
+                                <td>@a.ExpectedDate.ToString("dd MMM", CultureInfo.InvariantCulture)</td>
+                                <td>@a.DestinationName</td>
+                                <td><partial name="_StatusPill" model="@a.Status.ToString()" /></td>
+                                <td>@(a.Visit?.DurationMinutes is { } m ? $"{m / 60}h {m % 60:00}m" : "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="notes-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header"><h2 class="modal-title h5" id="notes-title">Add a note</h2></div>
+            <div class="modal-body">
+                <label class="form-label" for="notes-text" id="notes-label">Note</label>
+                <textarea class="form-control" id="notes-text" rows="3" maxlength="1000"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" type="button" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary" type="button" id="notes-ok">Continue</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/pages/field-my.js" asp-append-version="true"></script> }

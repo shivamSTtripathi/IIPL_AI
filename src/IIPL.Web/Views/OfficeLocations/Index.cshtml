@@ -1,0 +1,38 @@
+@model IReadOnlyList<IIPL.Application.Locations.OfficeLocationDto>
+@{
+    ViewData["Title"] = "Office geofences";
+    ViewData["Subtitle"] = "Office punch-in is accepted only inside these areas";
+    var canManage = await UserCtx.CanAsync(Permissions.Locations.Manage);
+}
+@if (canManage) { <div class="d-flex justify-content-end mb-3"><a class="btn btn-primary" asp-action="Edit"><i data-lucide="plus"></i> Add office</a></div> }
+<div class="panel">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="map"></i><div>No office locations yet. Add one so employees can punch in at the office.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table table-hover">
+            <thead><tr><th>Office</th><th>Branch</th><th>Position</th><th>Radius</th><th>Max GPS error</th><th>Employees</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var o in Model)
+            {
+                <tr>
+                    <td><strong>@o.Name</strong><div class="faint small">@o.Address</div></td>
+                    <td>@(o.BranchName ?? "—")</td>
+                    <td class="code">@o.Latitude.ToString("0.000000", CultureInfo.InvariantCulture), @o.Longitude.ToString("0.000000", CultureInfo.InvariantCulture)</td>
+                    <td>@o.RadiusMeters m</td><td>@o.MaxAccuracyMeters m</td><td>@o.EmployeeCount</td>
+                    <td>@(o.IsActive ? "Active" : "Inactive")</td>
+                    <td class="text-nowrap">
+                        @if (canManage)
+                        {
+                            <a class="btn btn-ghost btn-sm" asp-action="Edit" asp-route-id="@o.Id"><i data-lucide="pencil"></i></a>
+                            <form asp-action="SetActive" method="post" class="d-inline"><input type="hidden" name="id" value="@o.Id" /><input type="hidden" name="isActive" value="@(!o.IsActive)" /><button class="btn btn-ghost btn-sm" type="submit">@(o.IsActive ? "Deactivate" : "Activate")</button></form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

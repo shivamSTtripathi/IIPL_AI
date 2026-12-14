@@ -1,0 +1,72 @@
+@model IIPL.Application.Field.FieldAssignmentDto
+@{
+    ViewData["Title"] = Model.DestinationName;
+    ViewData["Subtitle"] = $"Field assignment for {Model.AssigneeName} ({Model.AssigneeCode})";
+    var v = Model.Visit;
+    var canReview = await UserCtx.CanAsync(Permissions.Field.Review);
+    var canAssign = await UserCtx.CanAsync(Permissions.Field.Assign);
+    var dest = System.Text.Json.JsonSerializer.Serialize(new { lat = Model.DestinationLatitude, lng = Model.DestinationLongitude, radius = Model.RadiusMeters, name = Model.DestinationName });
+    var visit = System.Text.Json.JsonSerializer.Serialize(new { inLat = v?.CheckInLatitude, inLng = v?.CheckInLongitude, outLat = v?.CheckOutLatitude, outLng = v?.CheckOutLongitude });
+}
+<div class="row g-4">
+    <div class="col-xl-5">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="clipboard-list"></i> Assignment</h2><partial name="_StatusPill" model="@Model.Status.ToString()" /></div>
+            <dl class="row mb-0">
+                <dt class="col-sm-4 faint fw-normal">Employee</dt><dd class="col-sm-8">@Model.AssigneeName <span class="faint">(@Model.AssigneeCode)</span></dd>
+                <dt class="col-sm-4 faint fw-normal">Assigned by</dt><dd class="col-sm-8">@Model.AssignedByName</dd>
+                <dt class="col-sm-4 faint fw-normal">When</dt><dd class="col-sm-8">@Model.ExpectedDate.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture) @Model.ExpectedStartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture)@(Model.ExpectedEndTime is { } e ? " – " + e.ToString("hh:mm tt", CultureInfo.InvariantCulture) : "")</dd>
+                <dt class="col-sm-4 faint fw-normal">Address</dt><dd class="col-sm-8">@(Model.DestinationAddress ?? "—")</dd>
+                <dt class="col-sm-4 faint fw-normal">Geofence</dt><dd class="col-sm-8">@(Model.DestinationLatitude.HasValue ? $"{Model.RadiusMeters} m radius" : "No map position (not verifiable)")</dd>
+                <dt class="col-sm-4 faint fw-normal">Purpose</dt><dd class="col-sm-8">@Model.Purpose</dd>
+                @if (!string.IsNullOrEmpty(Model.ResponseReason)) { <dt class="col-sm-4 faint fw-normal">Reason</dt><dd class="col-sm-8">@Model.ResponseReason</dd> }
+            </dl>
+            @if (canAssign && Model.Status is IIPL.Domain.Field.FieldAssignmentStatus.Assigned or IIPL.Domain.Field.FieldAssignmentStatus.Accepted)
+            {
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="mt-3 d-flex gap-2" data-confirm="Cancel this field assignment?">
+                    <input class="form-control form-control-sm" name="reason" placeholder="Reason (optional)" maxlength="300" />
+                    <button class="btn btn-ghost btn-sm text-danger" type="submit"><i data-lucide="ban"></i> Cancel</button>
+                </form>
+            }
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="footprints"></i> Visit</h2>@if (v is not null) { <partial name="_StatusPill" model="@v.ReviewStatus.ToString()" /> }</div>
+            @if (v is null)
+            {
+                <p class="faint mb-0">The employee has not checked in yet.</p>
+            }
+            else
+            {
+                <dl class="row">
+                    <dt class="col-sm-4 faint fw-normal">Checked in</dt><dd class="col-sm-8">@IndiaTime.Format(v.CheckInUtc)</dd>
+                    <dt class="col-sm-4 faint fw-normal">Checked out</dt><dd class="col-sm-8">@(v.CheckOutUtc is null ? "Still at the visit" : IndiaTime.Format(v.CheckOutUtc))</dd>
+                    <dt class="col-sm-4 faint fw-normal">Time spent</dt><dd class="col-sm-8">@(v.DurationMinutes is { } m ? $"{m / 60}h {m % 60:00}m" : "—")</dd>
+                    <dt class="col-sm-4 faint fw-normal">Distance at check-in</dt><dd class="col-sm-8">@(v.CheckInDistanceMeters is { } d ? $"{d:0} m from destination" : "—")</dd>
+                    <dt class="col-sm-4 faint fw-normal">Signals</dt><dd class="col-sm-8">@(v.CheckInRiskFlags == IIPL.Domain.Attendance.RiskFlags.None ? "None" : v.CheckInRiskFlags.ToString())</dd>
+                    <dt class="col-sm-4 faint fw-normal">Outcome notes</dt><dd class="col-sm-8">@(v.Notes ?? "—")</dd>
+                    @if (v.ReviewedBy is not null) { <dt class="col-sm-4 faint fw-normal">Reviewed</dt><dd class="col-sm-8">@v.ReviewedBy, @IndiaTime.Format(v.ReviewedAtUtc)@(v.ReviewComment is null ? "" : ": " + v.ReviewComment)</dd> }
+                </dl>
+                @if (canReview && v.CheckOutUtc is not null && v.ReviewStatus == IIPL.Domain.Field.VisitReviewStatus.Pending)
+                {
+                    <form asp-action="Review" asp-route-id="@Model.Id" method="post">
+                        <label class="form-label" for="comment">Review comment</label>
+                        <input class="form-control mb-2" id="comment" name="comment" maxlength="500" placeholder="Optional" />
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary" name="approved" value="true" type="submit"><i data-lucide="check"></i> Approve</button>
+                            <button class="btn btn-ghost text-danger" name="approved" value="false" type="submit"><i data-lucide="x"></i> Reject</button>
+                        </div>
+                    </form>
+                }
+            }
+        </div>
+    </div>
+    <div class="col-xl-7">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="map"></i> Map</h2><span class="faint small">Destination geofence, check-in (green) and check-out (red)</span></div>
+            <div class="map" id="visit-map" data-dest="@dest" data-visit="@visit"></div>
+        </div>
+    </div>
+</div>
+@section Styles { <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" /> }
+@section Vendor { <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script> }
+@section Scripts { <script src="~/js/maps.js" asp-append-version="true"></script> }

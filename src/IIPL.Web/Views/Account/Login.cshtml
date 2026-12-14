@@ -1,0 +1,33 @@
+@model LoginViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Sign in";
+}
+<div class="auth-card">
+    <div class="d-lg-none mb-4"><span class="brand-mark">II</span></div>
+    <h2>Welcome back</h2>
+    <p class="muted mb-4">Sign in with your IIPL work account.</p>
+    <form asp-action="Login" method="post" novalidate>
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors mb-3"></div>
+        <div class="mb-3">
+            <label asp-for="UserName" class="form-label"></label>
+            <input asp-for="UserName" class="form-control" autocomplete="username" autofocus placeholder="name@company.com" />
+            <span asp-validation-for="UserName" class="field-validation-error"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+            <span asp-validation-for="Password" class="field-validation-error"></span>
+        </div>
+        <div class="form-check mb-4">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label muted"></label>
+        </div>
+        <button class="btn btn-primary w-100 py-2" type="submit"><i data-lucide="log-in"></i> Sign in</button>
+    </form>
+    <p class="faint small mt-4 mb-0">
+        Forgot your password? Ask HR or your administrator to reset it.
+        Read the <a asp-controller="Home" asp-action="PrivacyNotice">location privacy notice</a>.
+    </p>
+</div>

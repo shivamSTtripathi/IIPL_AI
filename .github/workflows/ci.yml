@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, '14122026' ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    # Windows runners include SQL Server LocalDB, which the integration and web tests use.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Start LocalDB
+        run: sqllocaldb start MSSQLLocalDB
+      - name: Restore
+        run: dotnet restore IIPL.AttendanceMonitoring.slnx
+      - name: Build
+        run: dotnet build IIPL.AttendanceMonitoring.slnx --no-restore -c Release
+      - name: Test
+        run: dotnet test IIPL.AttendanceMonitoring.slnx --no-build -c Release --logger trx --results-directory TestResults
+      - name: Vulnerable packages
+        run: dotnet list IIPL.AttendanceMonitoring.slnx package --vulnerable --include-transitive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults
