@@ -29,7 +29,17 @@ try
     var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
     if (string.IsNullOrWhiteSpace(jwt.SigningKey) || jwt.SigningKey.Length < 32)
     {
-        throw new InvalidOperationException("Jwt:SigningKey must be set (32+ characters) through user secrets or an environment variable.");
+        if (!builder.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException(
+                "Jwt:SigningKey must be set (32+ characters) through an environment variable (Jwt__SigningKey) or a secret store.");
+        }
+
+        // Development convenience: run without setup using a random key held in memory only.
+        // Tokens stop working when the API restarts; set the user secret to keep them valid.
+        jwt.SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+        builder.Configuration[$"{JwtOptions.SectionName}:SigningKey"] = jwt.SigningKey;
+        Log.Warning("Jwt:SigningKey is not configured; using a temporary development key. Set it with: dotnet user-secrets set \"Jwt:SigningKey\" \"<32+ random characters>\" --project src/IIPL.API");
     }
 
     builder.Services
