@@ -1,6 +1,7 @@
 using FluentValidation;
 using IIPL.Application.Attendance;
 using IIPL.Application.Audit;
+using IIPL.Application.Communication;
 using IIPL.Application.Dashboard;
 using IIPL.Application.Employees;
 using IIPL.Application.Field;
@@ -40,6 +41,13 @@ public static class DependencyInjection
         services.AddScoped<IIPL.Application.Dependencies.IDependencyService, IIPL.Application.Dependencies.DependencyService>();
         services.AddScoped<IIPL.Application.Dependencies.IDependencyAnalysisService, IIPL.Application.Dependencies.DependencyAnalysisService>();
         services.AddScoped<IIPL.Application.ProjectGraph.IDependencyGraphService, IIPL.Application.ProjectGraph.DependencyGraphService>();
+        services.AddScoped<IIPL.Application.Workload.IWorkloadService, IIPL.Application.Workload.WorkloadService>();
+        services.AddScoped<IIPL.Application.ProjectReports.IProjectReportService, IIPL.Application.ProjectReports.ProjectReportService>();
+
+        // Phase 3: IIPL Teams internal communication & monitoring.
+        services.AddScoped<ITeamsMessagingService, TeamsMessagingService>();
+        services.AddScoped<ICommunicationMonitoringService, CommunicationMonitoringService>();
+        services.AddScoped<IPresenceService, PresenceService>();
         return services;
     }
 }

@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using IIPL.Application.Abstractions;
+using IIPL.Application.Communication;
 using IIPL.Infrastructure;
 using IIPL.Web.Hubs;
 using IIPL.Web.Infrastructure;
@@ -23,6 +24,7 @@ try
 
     builder.Services.AddInfrastructure(builder.Configuration, runBackgroundJobs: builder.Configuration.GetValue("AttendanceJobs:Enabled", true));
     builder.Services.AddScoped<IRealtimePublisher, SignalRRealtimePublisher>();
+    builder.Services.AddScoped<IChatRealtimePublisher, SignalRChatRealtimePublisher>();
     builder.Services.AddScoped<UserContext>();
 
     builder.Services
@@ -74,6 +76,9 @@ try
         o.AddPolicy("attendance", ctx => RateLimitPartition.GetFixedWindowLimiter(
             ctx.User.Identity?.Name ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        o.AddPolicy("teams-send", ctx => RateLimitPartition.GetFixedWindowLimiter(
+            ctx.User.Identity?.Name ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
     });
 
     var app = builder.Build();
@@ -100,6 +105,7 @@ try
 
     app.MapHealthChecks("/health", new HealthCheckOptions()).AllowAnonymous();
     app.MapHub<AttendanceHub>(AttendanceHub.Path);
+    app.MapHub<TeamsHub>(TeamsHub.Path);
     app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 
     await app.Services.InitializeDatabaseAsync(app.Configuration, app.Environment);

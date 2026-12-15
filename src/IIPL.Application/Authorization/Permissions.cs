@@ -80,6 +80,25 @@ public static class Permissions
         public const string ViewEmployeeWorkReports = "Projects.ViewEmployeeWorkReports";
     }
 
+    /// <summary>IIPL Teams: internal employee communication, file sharing and authorized compliance monitoring.</summary>
+    public static class Teams
+    {
+        public const string Access = "Teams.Access";
+        public const string SendMessages = "Teams.SendMessages";
+        public const string CreateGroupChats = "Teams.CreateGroupChats";
+        public const string ManageGroupMembers = "Teams.ManageGroupMembers";
+        public const string ShareFiles = "Teams.ShareFiles";
+        public const string DownloadSharedFiles = "Teams.DownloadSharedFiles";
+        public const string SearchMessages = "Teams.SearchMessages";
+
+        // Management communication monitoring permissions (never granted to ordinary employees).
+        public const string ViewAllConversations = "Teams.ViewAllConversations";
+        public const string ViewDepartmentConversations = "Teams.ViewDepartmentConversations";
+        public const string ViewConversationAttachments = "Teams.ViewConversationAttachments";
+        public const string ExportCommunicationRecords = "Teams.ExportCommunicationRecords";
+        public const string ViewCommunicationAuditLogs = "Teams.ViewCommunicationAuditLogs";
+    }
+
     public sealed record PermissionInfo(string Name, string Group, string Description);
 
     private static readonly Dictionary<string, string> Descriptions = new(StringComparer.Ordinal)
@@ -117,6 +136,18 @@ public static class Permissions
         [Projects.ManageDependencies] = "Create, approve and remove module and task dependencies",
         [Projects.ViewReports] = "View project reports, project dashboard statistics and exports",
         [Projects.ViewEmployeeWorkReports] = "View employee work, workload and contribution reports",
+        [Teams.Access] = "Open the IIPL Teams messaging module",
+        [Teams.SendMessages] = "Send, reply, edit, delete and react to messages",
+        [Teams.CreateGroupChats] = "Create group conversations",
+        [Teams.ManageGroupMembers] = "Add, remove and manage members in owned/administered groups",
+        [Teams.ShareFiles] = "Upload and share files and documents in conversations",
+        [Teams.DownloadSharedFiles] = "Download and preview shared attachments in own conversations",
+        [Teams.SearchMessages] = "Search messages within permitted conversations",
+        [Teams.ViewAllConversations] = "Inspect all company conversations for compliance monitoring (audited)",
+        [Teams.ViewDepartmentConversations] = "Inspect permitted department conversations for compliance monitoring (audited)",
+        [Teams.ViewConversationAttachments] = "Inspect shared attachments during communication monitoring (audited)",
+        [Teams.ExportCommunicationRecords] = "Export authorized business communication records (audited)",
+        [Teams.ViewCommunicationAuditLogs] = "View communication monitoring inspection audit logs",
     };
 
     public static IReadOnlyList<PermissionInfo> All { get; } = typeof(Permissions)

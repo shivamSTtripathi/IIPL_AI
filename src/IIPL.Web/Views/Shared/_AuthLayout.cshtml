@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] · IIPL Attendance</title>
+    <link rel="icon" type="image/png" href="~/images/logo_icon.png" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -12,19 +14,34 @@
 <body class="auth-body">
 <div class="auth-wrap">
     <section class="auth-hero d-none d-lg-flex">
-        <div>
-            <span class="brand-mark lg">II</span>
+        <div class="auth-ambient" aria-hidden="true">
+            <span class="auth-orb auth-orb-1"></span>
+            <span class="auth-orb auth-orb-2"></span>
+            <span class="auth-grid"></span>
+            <span class="auth-radar">
+                <span class="auth-radar-ring"></span>
+                <span class="auth-radar-ring"></span>
+                <span class="auth-radar-ring"></span>
+            </span>
+        </div>
+        <div class="auth-hero-content">
+            <div class="auth-logo-frame mb-4">
+                <img src="~/images/logo_white.png" asp-append-version="true" alt="IIPL" class="auth-logo" />
+            </div>
             <h1>IIPL Attendance Intelligence</h1>
             <p>Transparent, location-verified attendance for office and field teams.</p>
             <ul class="hero-points">
-                <li><i data-lucide="map-pin-check"></i> Geofenced punch in and out, only when you press the button</li>
-                <li><i data-lucide="activity"></i> Live dashboards for managers, scoped to their teams</li>
-                <li><i data-lucide="shield-check"></i> Every sensitive action is audited</li>
+                <li><span class="hero-icon"><i data-lucide="map-pin-check"></i></span><span>Geofenced punch in and out, only when you press the button</span></li>
+                <li><span class="hero-icon"><i data-lucide="activity"></i></span><span>Live dashboards for managers, scoped to their teams</span></li>
+                <li><span class="hero-icon"><i data-lucide="shield-check"></i></span><span>Every sensitive action is audited</span></li>
             </ul>
         </div>
-        <small>Times shown in India Standard Time</small>
+        <div class="auth-hero-foot">
+            <span class="auth-ist-pill"><span class="auth-ist-dot" aria-hidden="true"></span><small>Times shown in India Standard Time</small></span>
+        </div>
     </section>
     <section class="auth-panel">
+        <div class="auth-panel-glow" aria-hidden="true"></div>
         <button class="icon-btn theme-corner" id="theme-toggle" type="button" aria-label="Toggle theme"><i data-lucide="sun-moon"></i></button>
         @RenderBody()
     </section>
@@ -33,6 +50,7 @@
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/auth.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

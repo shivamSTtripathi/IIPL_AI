@@ -31,34 +31,43 @@ public static class SystemRoles
         P.Projects.View, P.Projects.ViewDependencies, P.Projects.ViewReports, P.Projects.ViewEmployeeWorkReports, P.Projects.UpdateOwnTasks,
     ];
 
+    private static readonly string[] TeamsEmployeePermissions =
+    [
+        P.Teams.Access, P.Teams.SendMessages, P.Teams.CreateGroupChats, P.Teams.ManageGroupMembers,
+        P.Teams.ShareFiles, P.Teams.DownloadSharedFiles, P.Teams.SearchMessages,
+    ];
+
     public static IReadOnlyList<RoleDefinition> Defaults { get; } =
     [
         new(SuperAdministrator, "Complete system configuration", AllPermissions),
         new(ManagingDirector, "Organization-wide executive view", [
             P.Organization.View, P.Locations.View, P.Shifts.View, P.Employees.View, P.Attendance.Mark, P.Attendance.ViewAll,
             P.Attendance.ViewOthersLocation, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs,
-            .. AllProjectPermissions]),
+            .. AllProjectPermissions, .. TeamsEmployeePermissions]),
         new(Administrator, "Day-to-day system administration", [
             P.Organization.View, P.Organization.Manage, P.Locations.View, P.Locations.Manage, P.Shifts.View, P.Shifts.Manage,
             P.Employees.View, P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Attendance.ViewOthersLocation,
             P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs,
-            .. AllProjectPermissions]),
+            .. AllProjectPermissions, .. TeamsEmployeePermissions,
+            P.Teams.ViewAllConversations, P.Teams.ViewConversationAttachments, P.Teams.ViewCommunicationAuditLogs]),
         new(HrManager, "Onboarding, policies and attendance administration", [
             P.Organization.View, P.Organization.Manage, P.Locations.View, P.Shifts.View, P.Shifts.Manage, P.Employees.View,
-            P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Dashboard.ViewManagement]),
+            P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Dashboard.ViewManagement,
+            .. TeamsEmployeePermissions,
+            P.Teams.ViewAllConversations, P.Teams.ViewConversationAttachments, P.Teams.ExportCommunicationRecords, P.Teams.ViewCommunicationAuditLogs]),
         new(DepartmentManager, "Manages a department", [
             P.Organization.View, P.Employees.View, P.Attendance.Mark, P.Attendance.ViewDepartment, P.Attendance.ViewOthersLocation,
-            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, .. ProjectViewerPermissions]),
+            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, .. ProjectViewerPermissions, .. TeamsEmployeePermissions]),
         new(TeamLeader, "Leads a team of direct reports", [
             P.Employees.View, P.Attendance.Mark, P.Attendance.ViewTeam, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement,
-            .. ProjectViewerPermissions]),
-        new(Auditor, "Field audits at external locations", [P.Attendance.Mark, P.Field.Perform]),
-        new(SalesExecutive, "Customer visits", [P.Attendance.Mark, P.Field.Perform]),
-        new(Developer, "Office or approved remote work", [P.Attendance.Mark, P.Field.Perform]),
-        new(Employee, "Standard employee self-service", [P.Attendance.Mark, P.Projects.View, P.Projects.UpdateOwnTasks]),
-        new(FieldEmployee, "Works mainly at field locations", [P.Attendance.Mark, P.Field.Perform]),
-        new(AccountsEmployee, "Accounts staff", [P.Attendance.Mark]),
-        new(ReportingViewer, "Read-only organization reports", [P.Attendance.ViewAll, P.Dashboard.ViewManagement, P.Organization.View]),
+            .. ProjectViewerPermissions, .. TeamsEmployeePermissions]),
+        new(Auditor, "Field audits at external locations", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
+        new(SalesExecutive, "Customer visits", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
+        new(Developer, "Office or approved remote work", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
+        new(Employee, "Standard employee self-service", [P.Attendance.Mark, P.Projects.View, P.Projects.UpdateOwnTasks, .. TeamsEmployeePermissions]),
+        new(FieldEmployee, "Works mainly at field locations", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
+        new(AccountsEmployee, "Accounts staff", [P.Attendance.Mark, .. TeamsEmployeePermissions]),
+        new(ReportingViewer, "Read-only organization reports", [P.Attendance.ViewAll, P.Dashboard.ViewManagement, P.Organization.View, P.Teams.Access]),
     ];
 
     /// <summary>Roles that only a Super Administrator may grant (FR-026).</summary>

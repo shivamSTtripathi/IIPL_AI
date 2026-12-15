@@ -1,8 +1,10 @@
 using IIPL.Application;
 using IIPL.Application.Abstractions;
 using IIPL.Application.Authorization;
+using IIPL.Application.Communication;
 using IIPL.Application.Employees;
 using IIPL.Infrastructure.Authorization;
+using IIPL.Infrastructure.Communication;
 using IIPL.Infrastructure.Identity;
 using IIPL.Infrastructure.Jobs;
 using IIPL.Infrastructure.Persistence;
@@ -35,6 +37,8 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.Configure<AttendanceJobOptions>(configuration.GetSection(AttendanceJobOptions.SectionName));
+        services.Configure<IIPL.Application.Workload.WorkloadOptions>(configuration.GetSection(IIPL.Application.Workload.WorkloadOptions.SectionName));
+        services.Configure<TeamsOptions>(configuration.GetSection(TeamsOptions.SectionName));
 
         services.AddHttpContextAccessor();
         services.AddMemoryCache();
@@ -73,7 +77,11 @@ public static class DependencyInjection
         services.AddScoped<IRoleAdminService, RoleAdminService>();
         services.AddScoped<IAuthTokenService, JwtTokenService>();
         services.TryAddScoped<IRealtimePublisher, NullRealtimePublisher>();
+        services.TryAddScoped<IChatRealtimePublisher, NullChatRealtimePublisher>();
+        services.AddScoped<IChatFileStorage, LocalChatFileStorage>();
+        services.TryAddScoped<IMalwareScanner, NoOpMalwareScanner>();
         services.AddScoped<DbSeeder>();
+        services.AddSingleton<IIPL.Application.Abstractions.IExcelExporter, IIPL.Infrastructure.Reports.ClosedXmlExcelExporter>();
 
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();

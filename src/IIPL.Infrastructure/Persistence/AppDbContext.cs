@@ -3,6 +3,7 @@ using IIPL.Application.Abstractions;
 using IIPL.Domain.Attendance;
 using IIPL.Domain.Audit;
 using IIPL.Domain.Common;
+using IIPL.Domain.Communication;
 using IIPL.Domain.Field;
 using IIPL.Domain.Organization;
 using IIPL.Domain.Privacy;
@@ -46,6 +47,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TaskDependency> TaskDependencies => Set<TaskDependency>();
     public DbSet<EmployeeWorkUpdate> EmployeeWorkUpdates => Set<EmployeeWorkUpdate>();
     public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
+
+    // Phase 3: IIPL Teams internal communication & monitoring (schema "comm").
+    public DbSet<ChatConversation> ChatConversations => Set<ChatConversation>();
+    public DbSet<ChatConversationMember> ChatConversationMembers => Set<ChatConversationMember>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatMessageAttachment> ChatMessageAttachments => Set<ChatMessageAttachment>();
+    public DbSet<ChatMessageReaction> ChatMessageReactions => Set<ChatMessageReaction>();
+    public DbSet<ChatMessageReadReceipt> ChatMessageReadReceipts => Set<ChatMessageReadReceipt>();
+    public DbSet<ChatGroupSettings> ChatGroupSettings => Set<ChatGroupSettings>();
+    public DbSet<ChatUserPresence> ChatUserPresences => Set<ChatUserPresence>();
+    public DbSet<ChatMessageReport> ChatMessageReports => Set<ChatMessageReport>();
+    public DbSet<CommunicationAuditLog> CommunicationAuditLogs => Set<CommunicationAuditLog>();
 
     public async Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken = default)
     {
@@ -153,4 +166,5 @@ public static class Schemas
     public const string Field = "field";
     public const string Audit = "audit";
     public const string Projects = "proj";
+    public const string Communication = "comm";
 }

@@ -168,5 +168,22 @@
         if (d) { el.textContent = el.dataset.fmt === 'datetime' ? fmtShort.format(d) + ', ' + fmtTime.format(d) : fmtTime.format(d); }
     });
 
+    // Teams unread badge in sidebar
+    const teamsBadge = document.getElementById('teams-unread-badge');
+    function updateTeamsBadge(count) {
+        if (!teamsBadge) { return; }
+        const n = Math.max(0, Number(count) || 0);
+        teamsBadge.textContent = n > 99 ? '99+' : String(n);
+        teamsBadge.classList.toggle('d-none', n === 0);
+    }
+    async function refreshTeamsUnread() {
+        if (!teamsBadge) { return; }
+        const res = await api('/web-api/teams/unread-count');
+        if (res.ok && typeof res.data === 'number') { updateTeamsBadge(res.data); }
+    }
+    IIPL.updateTeamsBadge = updateTeamsBadge;
+    IIPL.refreshTeamsUnread = refreshTeamsUnread;
+    if (teamsBadge) { refreshTeamsUnread(); }
+
     icons();
 })();

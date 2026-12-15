@@ -1,5 +1,6 @@
 using IIPL.Domain.Attendance;
 using IIPL.Domain.Audit;
+using IIPL.Domain.Communication;
 using IIPL.Domain.Field;
 using IIPL.Domain.Organization;
 using IIPL.Domain.Privacy;
@@ -40,6 +41,18 @@ public interface IApplicationDbContext
     DbSet<TaskDependency> TaskDependencies { get; }
     DbSet<EmployeeWorkUpdate> EmployeeWorkUpdates { get; }
     DbSet<ProjectActivity> ProjectActivities { get; }
+
+    // Phase 3: IIPL Teams internal communication & monitoring (schema "comm").
+    DbSet<ChatConversation> ChatConversations { get; }
+    DbSet<ChatConversationMember> ChatConversationMembers { get; }
+    DbSet<ChatMessage> ChatMessages { get; }
+    DbSet<ChatMessageAttachment> ChatMessageAttachments { get; }
+    DbSet<ChatMessageReaction> ChatMessageReactions { get; }
+    DbSet<ChatMessageReadReceipt> ChatMessageReadReceipts { get; }
+    DbSet<ChatGroupSettings> ChatGroupSettings { get; }
+    DbSet<ChatUserPresence> ChatUserPresences { get; }
+    DbSet<ChatMessageReport> ChatMessageReports { get; }
+    DbSet<CommunicationAuditLog> CommunicationAuditLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

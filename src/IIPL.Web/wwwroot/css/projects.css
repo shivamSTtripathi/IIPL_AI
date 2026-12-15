@@ -45,3 +45,10 @@
 .key-dot.key-shared { border: 2px solid var(--info); }
 .key-dot.key-blocked { border: 2px solid var(--danger); }
 .btn-group .btn.active { background: var(--surface-3); }
+
+/* Step 9 — reports and workload */
+.report-card { color: inherit; transition: border-color .15s ease; }
+.report-card:hover { border-color: var(--accent); }
+.report-table th { white-space: nowrap; font-size: .78rem; }
+.report-table td { white-space: nowrap; }
+.workload-chart { height: 320px; }

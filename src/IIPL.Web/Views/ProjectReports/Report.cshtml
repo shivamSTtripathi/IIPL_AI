@@ -1,0 +1,108 @@
+@model IIPL.Web.Models.ReportPageModel
+@using IIPL.Application.ProjectReports
+@{
+    var d = Model.Definition;
+    var f = Model.Filter;
+    ViewData["Title"] = d.Title;
+    ViewData["Subtitle"] = d.Description;
+    var query = new Dictionary<string, string?>
+    {
+        ["projectId"] = f.ProjectId?.ToString(CultureInfo.InvariantCulture),
+        ["departmentId"] = f.DepartmentId?.ToString(CultureInfo.InvariantCulture),
+        ["employeeId"] = f.EmployeeId?.ToString(CultureInfo.InvariantCulture),
+        ["from"] = f.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        ["to"] = f.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+    }.Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key, kv => kv.Value!);
+    var csv = new Dictionary<string, string>(query) { ["format"] = "csv" };
+    string Cls(ReportValueKind k) => k is ReportValueKind.Count or ReportValueKind.Hours or ReportValueKind.Percent ? "text-end" : k is ReportValueKind.YesNo ? "text-center" : "";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <a class="btn btn-ghost" asp-action="Index"><i data-lucide="arrow-left"></i> All reports</a>
+    @if (Model.Table is not null)
+    {
+        <div class="d-flex gap-2">
+            <a class="btn btn-primary" asp-action="Export" asp-route-id="@d.Slug" asp-all-route-data="query"><i data-lucide="file-spreadsheet"></i> Export Excel</a>
+            <a class="btn btn-ghost" asp-action="Export" asp-route-id="@d.Slug" asp-all-route-data="csv"><i data-lucide="file-text"></i> CSV</a>
+        </div>
+    }
+</div>
+<div class="panel mb-3 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        @if (d.Supports(ReportFilters.Project))
+        {
+            <div class="col-sm-6 col-lg-2"><label class="form-label" for="r-project">Project</label>
+                <select class="form-select" id="r-project" name="projectId"><option value="">All projects</option>
+                    @foreach (var o in Model.Options.Projects) { <option value="@o.Id" selected="@(f.ProjectId == o.Id)">@o.Name</option> }
+                </select></div>
+        }
+        @if (d.Supports(ReportFilters.Department))
+        {
+            <div class="col-sm-6 col-lg-2"><label class="form-label" for="r-dept" title="Applies to @d.DepartmentMeaning">Department</label>
+                <select class="form-select" id="r-dept" name="departmentId"><option value="">All</option>
+                    @foreach (var o in Model.Options.Departments) { <option value="@o.Id" selected="@(f.DepartmentId == o.Id)">@o.Name</option> }
+                </select></div>
+        }
+        @if (d.Supports(ReportFilters.Employee))
+        {
+            <div class="col-sm-6 col-lg-2"><label class="form-label" for="r-emp">Employee</label>
+                <select class="form-select" id="r-emp" name="employeeId"><option value="">Everyone</option>
+                    @foreach (var o in Model.Options.Employees) { <option value="@o.Id" selected="@(f.EmployeeId == o.Id)">@o.Name</option> }
+                </select></div>
+        }
+        @if (d.Supports(ReportFilters.DateRange))
+        {
+            <div class="col-6 col-lg-2"><label class="form-label" for="r-from">From</label><input class="form-control" type="date" id="r-from" name="from" value="@f.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+            <div class="col-6 col-lg-2"><label class="form-label" for="r-to">To</label><input class="form-control" type="date" id="r-to" name="to" value="@f.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        }
+        <div class="col-lg-2 d-flex gap-2"><button class="btn btn-primary flex-grow-1" type="submit"><i data-lucide="filter"></i> Apply</button>
+            <a class="btn btn-ghost" asp-action="Report" asp-route-id="@d.Slug" title="Clear filters"><i data-lucide="x"></i></a></div>
+    </form>
+    @if (d.DateMeaning is not null || d.DepartmentMeaning is not null)
+    {
+        <div class="small faint mt-2">
+            @if (d.DepartmentMeaning is not null) { <span>Department filters by @d.DepartmentMeaning.</span> }
+            @if (d.DateMeaning is not null) { <span>Dates filter by @d.DateMeaning@(d.DefaultDays > 0 ? $"; without dates the last {d.DefaultDays} days are shown" : "; without dates, all time")</span> }
+        </div>
+    }
+</div>
+@if (Model.Error is not null)
+{
+    <div class="alert alert-danger">@Model.Error</div>
+}
+else if (Model.Table is { } t)
+{
+    <div class="panel">
+        <div class="panel-head"><h2 class="h6 mb-0">@t.Rows.Count row(s)</h2><span class="faint small">@string.Join(" · ", t.FilterSummary)</span></div>
+        @if (t.Rows.Count == 0)
+        {
+            <div class="empty-state"><i data-lucide="file-search"></i><div>No rows match these filters.</div></div>
+        }
+        else
+        {
+            <div class="table-wrap"><table class="table table-hover align-middle table-sm report-table">
+                <thead><tr>@foreach (var c in t.Columns) { <th class="@Cls(c.Kind)">@c.Header</th> }</tr></thead>
+                <tbody>
+                @foreach (var row in t.Rows)
+                {
+                    <tr>
+                        @for (var i = 0; i < t.Columns.Count; i++)
+                        {
+                            var v = row[i];
+                            var kind = t.Columns[i].Kind;
+                            <td class="@Cls(kind) small">
+                                @if (v is bool b) { <span class="pill no-dot @(b ? "pill-success" : "")">@(b ? "Yes" : "No")</span> }
+                                else { @ReportFormat.Display(v, kind) }
+                            </td>
+                        }
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+        @if (t.Notes.Count > 0)
+        {
+            <ul class="small faint mt-3 mb-0">@foreach (var n in t.Notes) { <li>@n</li> }</ul>
+        }
+    </div>
+}

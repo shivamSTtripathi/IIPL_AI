@@ -31,9 +31,9 @@ _Last updated: 14-12-2026_
 | 5 | Employee task management | ✅ Approved 15-12-2026 (not committed, by request) |
 | 6 | Employee and project monitoring + dashboard | ✅ Approved 15-12-2026 (not committed, by request) |
 | 7 | Dependency management | ✅ Approved 15-12-2026 (not committed, by request) |
-| 8 | Interactive dependency graph | ✅ Done 15-12-2026 — awaiting approval |
-| 9 | Workload analytics and reports | ⬜ |
-| 10 | Final integration and testing | ⬜ |
+| 8 | Interactive dependency graph | ✅ Approved 15-12-2026 (not committed, by request) |
+| 9 | Workload analytics and reports | ✅ Approved 15-12-2026 (not committed, by request) |
+| 10 | Final integration and testing | ✅ Done 15-12-2026 — final report sent (not committed, by request) |
 
 ## Step 3 — Project master management (14-12-2026)
 
@@ -143,3 +143,38 @@ _Last updated: 14-12-2026_
   exited/suspended employee with open work = dashed red ("needs reassignment"). Follows the light/dark theme.
 - **No migration, no data changes, attendance code untouched.**
 - Checked in the browser against a throwaway copy of the dev DB (dropped afterwards). Tests: unit 97, architecture 5, integration 6, web 102.
+
+## Step 9 — Workload analytics and reports (15-12-2026)
+
+- **Workload analytics** (`/Workload`, sidebar "Workload analytics", needs Projects.ViewEmployeeWorkReports; employees limited to the
+  existing data scope, or everyone with ViewAllEmployeeTasks). `WorkloadService` + pure `WorkloadRules`. Limits in `WorkloadOptions`
+  (MaxActiveProjects 3, MaxOpenTasks 10, MaxPendingHours 80, UnevenCoefficientOfVariation 0.5), overridable through an optional
+  `ProjectWorkload` configuration section — appsettings unchanged. Finds: too many projects, several modules, excessive pending work
+  (tasks or estimated hours), no assignments, critical-module holders, exited/suspended employees with work, modules depending on one
+  person, and uneven departments (coefficient of variation of open tasks). Charts (ECharts) and plain-language insights.
+  Data: `GET /web-api/workload?departmentId=`.
+- **Project reports** (`/ProjectReports`, sidebar "Project reports"): the 9 reports — project-wise employee, employee-wise project,
+  module-wise progress, task completion, delayed task, employee workload, project dependency, employee contribution, project completion.
+  Project reports need Projects.ViewReports (visible projects); employee reports need employee-work rights (data scope). Filters: project,
+  department, employee, date range (each report shows which apply and what they mean). Up to 5000 rows.
+  Data: `GET /web-api/project-reports`, `GET /web-api/project-reports/{report}`.
+- **Export:** `/ProjectReports/Export/{report}` → `IIPL-{report}-{yyyy-MM-dd}.xlsx` (title, filters, generation time, bold frozen header
+  with AutoFilter, typed date/number cells, notes) or `?format=csv` (UTF-8 BOM, formula-injection safe). `IExcelExporter` in Application,
+  `ClosedXmlExcelExporter` in Infrastructure. ClosedXML 0.105.1 (MIT) added to Directory.Packages.props and IIPL.Infrastructure.csproj only.
+- **Hours** are task estimates and self-reported work updates; attendance is never used and no report measures productivity.
+- **No migration, no data changes, attendance code untouched.**
+- Checked in the browser against a throwaway copy of the dev DB (dropped afterwards). Tests: unit 106, architecture 5, integration 6, web 114.
+
+## Step 10 — Final integration and testing (15-12-2026)
+
+- Clean build (warnings as errors): 0 warnings, 0 errors. Tests: unit 114, architecture 5, integration 6 — all pass; web 114 of 115 pass.
+  The one failure is `TeamsTests.Employees_can_chat_and_upload_while_outsiders_and_monitoring_are_blocked` (Teams/communication work
+  added outside Phase 2; `presenceStatus` enum JSON cannot be read by the test). Not changed here.
+- Regression: diff against `14122026` shows no change to attendance, field, sign-in, employee, organization or shift code. Original files
+  touched are only registration points (permissions, roles, DbContext, DI, layout sidebar, packages, dev seeding, tests).
+- Browser regression on a throwaway database copy (dropped afterwards), as Managing Director and as Employee: attendance, history,
+  live dashboard, field, employees, organization, audit and every Phase 2 page and export; the Employee is refused all management pages.
+- Real database (read-only): `proj` tables present, 13 Projects permissions with 51 role grants, attendance rows unchanged.
+- Deployment script: `local/deploy/phase2-AddProjectWorkManagement-idempotent.sql` (git-ignored) creates schema `proj`, its 10 tables,
+  indexes and foreign keys to `org.Employees`/`org.Departments` only.
+- README: section "Phase 2: Projects & Work Intelligence".

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using ClosedXML.Excel;
 using IIPL.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -666,6 +667,132 @@ public sealed partial class WebSmokeTests(WebFactory factory) : IClassFixture<We
             Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/web-api/dependency-graph")).StatusCode);
             Assert.DoesNotContain("Dependency graph", await client.GetStringAsync("/Dashboard/Me"), StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [InlineData("project-employees", "Project-wise employee report", "Project")]
+    [InlineData("employee-projects", "Employee-wise project report", "Employee code")]
+    [InlineData("module-progress", "Module-wise progress report", "Project")]
+    [InlineData("task-completion", "Task completion report", "Project")]
+    [InlineData("delayed-tasks", "Delayed task report", "Project")]
+    [InlineData("employee-workload", "Employee workload report", "Employee code")]
+    [InlineData("project-dependencies", "Project dependency report", "Project")]
+    [InlineData("employee-contribution", "Employee contribution report", "Employee code")]
+    [InlineData("project-completion", "Project completion report", "Code")]
+    public async Task Each_report_renders_and_exports_a_valid_workbook_and_csv(string slug, string title, string firstHeader)
+    {
+        var client = await factory.SignInAsync("rajesh.kumar@sample.iipl.local", factory.SamplePassword);
+        var page = await client.GetStringAsync("/ProjectReports/Report/" + slug);
+        Assert.Contains(title, page, StringComparison.Ordinal);
+        Assert.Contains("Export Excel", page, StringComparison.Ordinal);
+
+        var xlsx = await client.GetAsync("/ProjectReports/Export/" + slug);
+        Assert.Equal(HttpStatusCode.OK, xlsx.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx.Content.Headers.ContentType!.MediaType);
+        var fileName = xlsx.Content.Headers.ContentDisposition!.FileNameStar ?? xlsx.Content.Headers.ContentDisposition.FileName!;
+        Assert.Matches(@"^""?IIPL-" + slug + @"-\d{4}-\d{2}-\d{2}\.xlsx""?$", fileName);
+        using (var workbook = new XLWorkbook(await xlsx.Content.ReadAsStreamAsync()))
+        {
+            var sheet = workbook.Worksheet(1);
+            Assert.Equal(title, sheet.Cell(1, 1).GetString());
+            var header = sheet.CellsUsed(c => c.GetString() == firstHeader && c.Style.Font.Bold).FirstOrDefault();
+            Assert.NotNull(header);
+            Assert.Equal(1, header!.Address.ColumnNumber);
+            Assert.True(sheet.SheetView.SplitRow >= header.Address.RowNumber); // header row frozen
+        }
+
+        var csv = await client.GetAsync("/ProjectReports/Export/" + slug + "?format=csv");
+        Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
+        var bytes = await csv.Content.ReadAsByteArrayAsync();
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
+        Assert.StartsWith(firstHeader + ",", System.Text.Encoding.UTF8.GetString(bytes[3..]), StringComparison.Ordinal);
+
+        Assert.Contains("\"title\":\"" + title + "\"", await client.GetStringAsync("/web-api/project-reports/" + slug), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reports_contain_the_sample_projects_and_validate_filters()
+    {
+        var client = await factory.SignInAsync("rajesh.kumar@sample.iipl.local", factory.SamplePassword);
+        var index = await client.GetStringAsync("/ProjectReports");
+        Assert.Equal(9, Regex.Count(index, "report-card"));
+
+        var delayed = await client.GetStringAsync("/web-api/project-reports/delayed-tasks?projectId=1");
+        Assert.Contains("File type and size validation", delayed, StringComparison.Ordinal);
+        Assert.DoesNotContain("HMS-", delayed, StringComparison.Ordinal);
+        var completion = await client.GetStringAsync("/web-api/project-reports/project-completion");
+        foreach (var code in new[] { "\"DMS\"", "\"HMS\"", "\"CRM\"" })
+        {
+            Assert.Contains(code, completion, StringComparison.Ordinal);
+        }
+
+        var deps = await client.GetStringAsync("/web-api/project-reports/project-dependencies?projectId=2");
+        Assert.Contains("Patient Management", deps, StringComparison.Ordinal);
+        Assert.Contains("blocking work now", deps, StringComparison.Ordinal);
+        Assert.Contains("not attendance time", await client.GetStringAsync("/web-api/project-reports/employee-contribution"), StringComparison.Ordinal);
+
+        var badPeriod = await client.GetStringAsync("/ProjectReports/Report/task-completion?from=2026-12-10&to=2026-12-01");
+        Assert.Contains("The start date must be on or before the end date.", badPeriod, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/ProjectReports/Export/task-completion?from=2026-12-10&to=2026-12-01")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/ProjectReports/Report/no-such-report")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/web-api/project-reports/module-progress?projectId=99999")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Workload_analytics_shows_limits_groups_and_insights()
+    {
+        var client = await factory.SignInAsync("rajesh.kumar@sample.iipl.local", factory.SamplePassword);
+        var page = await client.GetStringAsync("/Workload");
+        Assert.Contains("Workload analytics", page, StringComparison.Ordinal);
+        Assert.Contains("Insights", page, StringComparison.Ordinal);
+        Assert.Contains("workload.js", page, StringComparison.Ordinal);
+        Assert.Contains("Modules depending on one person", page, StringComparison.Ordinal);
+
+        var json = await client.GetStringAsync("/web-api/workload");
+        Assert.Contains("\"maxActiveProjects\":3", json, StringComparison.Ordinal);
+        Assert.Contains("\"maxOpenTasks\":10", json, StringComparison.Ordinal);
+        Assert.Contains("\"insights\":[", json, StringComparison.Ordinal);
+        Assert.Contains("\"departments\":[", json, StringComparison.Ordinal);
+        Assert.Contains("Neha Gupta", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reports_and_workload_respect_permissions_and_scope()
+    {
+        foreach (var email in new[] { "sanjay.bhatt@sample.iipl.local", "priya.sharma@sample.iipl.local" })
+        {
+            var denied = await factory.SignInAsync(email, factory.SamplePassword);
+            foreach (var url in new[] { "/ProjectReports", "/ProjectReports/Report/project-completion", "/ProjectReports/Export/employee-workload", "/Workload" })
+            {
+                var response = await denied.GetAsync(url);
+                Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+                Assert.Contains("AccessDenied", response.Headers.Location!.ToString(), StringComparison.Ordinal);
+            }
+
+            Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync("/web-api/project-reports")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await denied.GetAsync("/web-api/workload")).StatusCode);
+            var menu = await denied.GetStringAsync("/Dashboard/Me");
+            Assert.DoesNotContain("Project reports", menu, StringComparison.Ordinal);
+            Assert.DoesNotContain("Workload analytics", menu, StringComparison.Ordinal);
+        }
+
+        // The team leader sees her team only (Rohan reports to her; Farhan does not).
+        int farhan;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            farhan = await db.Employees.Where(e => e.FirstName == "Farhan").Select(e => e.Id).FirstAsync();
+        }
+
+        var neha = await factory.SignInAsync("neha.gupta@sample.iipl.local", factory.SamplePassword);
+        var workload = await neha.GetStringAsync("/web-api/project-reports/employee-workload");
+        Assert.Contains("Rohan Das", workload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Farhan", workload, StringComparison.Ordinal);
+        Assert.DoesNotContain("Farhan", await neha.GetStringAsync("/web-api/workload"), StringComparison.Ordinal);
+        var outOfScope = await neha.GetAsync($"/ProjectReports/Export/employee-workload?employeeId={farhan}");
+        Assert.Contains("AccessDenied", outOfScope.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Forbidden, (await neha.GetAsync($"/web-api/project-reports/employee-contribution?employeeId={farhan}")).StatusCode);
+        Assert.Contains("Project reports", await neha.GetStringAsync("/Dashboard/Me"), StringComparison.Ordinal);
     }
 
     private static FormUrlEncodedContent Form(string token, params (string Key, string Value)[] fields) =>

@@ -1,0 +1,27 @@
+@{
+    ViewData["Title"] = "Communication & Monitoring Policy";
+    ViewData["Subtitle"] = "Transparency notice for IIPL Teams internal messaging";
+    var retentionDays = (int)(ViewBag.RetentionDays ?? 365);
+}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="panel">
+            <div class="panel-head">
+                <h2><i data-lucide="shield-check"></i> IIPL Teams Privacy &amp; Business Communication Policy</h2>
+                <a asp-controller="Teams" asp-action="Index" class="btn btn-ghost btn-sm"><i data-lucide="arrow-left"></i> Back to Teams</a>
+            </div>
+            <p class="muted">
+                IIPL Teams is provided strictly for legitimate business communication, team collaboration, and document sharing within IIPL.
+                In accordance with company security, compliance, and HR policies, employees must note the following:
+            </p>
+            <ul class="muted">
+                <li class="mb-2"><strong>Authorized business monitoring:</strong> Company conversations, group chats, and shared files may be inspected by explicitly authorized Super Administrators, Administrators, and HR personnel for legitimate business, compliance, security, or investigation purposes.</li>
+                <li class="mb-2"><strong>No covert surveillance &amp; immutable audit trail:</strong> Every monitoring inspection, keyword search across company conversations, attachment preview/download, report review, and record export is permanently recorded in an immutable Communication Audit Log capturing the inspecting user, timestamp, action, and target record.</li>
+                <li class="mb-2"><strong>Role separation:</strong> Ordinary employees can only access conversations and files where they are active participants. Monitoring permissions are strictly separated into viewing, attachment inspection, export, and audit log viewing rights.</li>
+                <li class="mb-2"><strong>Acceptable file sharing:</strong> Only permitted business document and image formats are allowed. All uploaded files are validated against actual file signatures and stored securely outside public web directories.</li>
+                <li class="mb-2"><strong>Retention:</strong> Communication records are retained according to company policy (default retention window: <strong>@retentionDays days</strong>, subject to group retention overrides and applicable legal obligations).</li>
+            </ul>
+            <p class="faint small mb-0">Questions regarding communication compliance or data handling may be directed to HR or System Administration.</p>
+        </div>
+    </div>
+</div>

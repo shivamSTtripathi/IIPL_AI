@@ -476,22 +476,8 @@ public sealed class ProjectMonitoringService(
     // ---------------------------------------------------------------- helpers
 
     /// <summary>Employees the caller may monitor, or null when the caller has no employee-monitoring permission.</summary>
-    private async Task<IQueryable<Employee>?> EmployeesInScopeAsync(CancellationToken cancellationToken)
-    {
-        var perms = await access.GetPermissionsAsync(cancellationToken);
-        if (perms.Contains(P.ViewAllEmployeeTasks))
-        {
-            return db.Employees;
-        }
-
-        if (!perms.Contains(P.ViewEmployeeWorkReports))
-        {
-            return null;
-        }
-
-        var scope = await dataScope.GetAttendanceScopeAsync(cancellationToken);
-        return scope.Level == DataScopeLevel.None ? null : dataScope.Apply(db.Employees, scope);
-    }
+    private Task<IQueryable<Employee>?> EmployeesInScopeAsync(CancellationToken cancellationToken) =>
+        EmployeeScope.InScopeAsync(db, access, dataScope, cancellationToken);
 
     private async Task<bool> CanViewReportsAsync(CancellationToken cancellationToken) =>
         (await access.GetPermissionsAsync(cancellationToken)).Contains(P.ViewReports);

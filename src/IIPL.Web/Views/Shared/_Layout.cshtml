@@ -21,6 +21,12 @@
     var canProjectMonitoring = await UserCtx.CanAsync(Permissions.Projects.ViewReports);
     var canEmployeeWork = await UserCtx.CanAsync(Permissions.Projects.ViewEmployeeWorkReports);
     var canDependencies = await UserCtx.CanAsync(Permissions.Projects.ViewDependencies);
+    var canAllEmployeeTasks = await UserCtx.CanAsync(Permissions.Projects.ViewAllEmployeeTasks);
+    // Phase 3: IIPL Teams communication.
+    var canTeams = await UserCtx.CanAsync(Permissions.Teams.Access);
+    var canCommMonitoring = await UserCtx.CanAsync(Permissions.Teams.ViewAllConversations)
+        || await UserCtx.CanAsync(Permissions.Teams.ViewDepartmentConversations)
+        || await UserCtx.CanAsync(Permissions.Teams.ViewCommunicationAuditLogs);
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -28,6 +34,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] · IIPL Attendance</title>
+    <link rel="icon" type="image/png" href="~/images/logo_icon.png" asp-append-version="true" />
+    <link rel="alternate icon" type="image/x-icon" href="~/favicon.ico" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
@@ -40,7 +48,7 @@
 <div class="app-shell">
     <aside class="sidebar" id="sidebar">
         <a class="brand" asp-controller="Home" asp-action="Index">
-            <span class="brand-mark">II</span>
+            <img src="~/images/logo_icon.png" asp-append-version="true" alt="IIPL" class="brand-logo-mark" />
             <span class="brand-text"><strong>IIPL</strong><small>Attendance Intelligence</small></span>
         </a>
         <nav class="nav-groups">
@@ -54,10 +62,21 @@
             {
                 <a class="nav-item @Active("Field", "My")" asp-controller="Field" asp-action="My"><i data-lucide="map-pinned"></i><span>My field visits</span></a>
             }
-            @if (canMgmt)
+            @if (canTeams)
+            {
+                <a class="nav-item @Active("Teams")" asp-controller="Teams" asp-action="Index"><i data-lucide="message-square"></i><span>Teams</span><span class="nav-badge d-none" id="teams-unread-badge">0</span></a>
+            }
+            @if (canMgmt || canCommMonitoring)
             {
                 <div class="nav-label">Management</div>
-                <a class="nav-item @Active("Dashboard", "Management")" asp-controller="Dashboard" asp-action="Management"><i data-lucide="layout-dashboard"></i><span>Live dashboard</span></a>
+                @if (canMgmt)
+                {
+                    <a class="nav-item @Active("Dashboard", "Management")" asp-controller="Dashboard" asp-action="Management"><i data-lucide="layout-dashboard"></i><span>Live dashboard</span></a>
+                }
+                @if (canCommMonitoring)
+                {
+                    <a class="nav-item @Active("CommunicationMonitoring")" asp-controller="CommunicationMonitoring" asp-action="Index"><i data-lucide="shield-alert"></i><span>Communication monitoring</span></a>
+                }
             }
             @if (canFieldAssign)
             {
@@ -87,6 +106,14 @@
                 {
                     <a class="nav-item @Active("Dependencies")" asp-controller="Dependencies" asp-action="Overview"><i data-lucide="git-branch"></i><span>Dependencies</span></a>
                     <a class="nav-item @Active("DependencyGraph")" asp-controller="DependencyGraph" asp-action="Index"><i data-lucide="network"></i><span>Dependency graph</span></a>
+                }
+                @if (canEmployeeWork)
+                {
+                    <a class="nav-item @Active("Workload")" asp-controller="Workload" asp-action="Index"><i data-lucide="scale"></i><span>Workload analytics</span></a>
+                }
+                @if (canProjectMonitoring || canEmployeeWork || canAllEmployeeTasks)
+                {
+                    <a class="nav-item @Active("ProjectReports")" asp-controller="ProjectReports" asp-action="Index"><i data-lucide="file-spreadsheet"></i><span>Project reports</span></a>
                 }
             }
             @if (hasAdmin)

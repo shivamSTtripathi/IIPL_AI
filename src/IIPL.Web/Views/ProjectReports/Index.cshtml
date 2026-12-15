@@ -1,0 +1,33 @@
+@model IReadOnlyList<IIPL.Application.ProjectReports.ProjectReportDefinition>
+@using IIPL.Application.ProjectReports
+@{
+    ViewData["Title"] = "Project reports";
+    ViewData["Subtitle"] = "Open a report to filter it, then export it to Excel or CSV. Hours are task estimates or self-reported work, never attendance.";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+@foreach (var group in Model.GroupBy(d => d.Audience))
+{
+    <h2 class="h6 text-uppercase faint mt-2 mb-2">@(group.Key == ReportAudience.Projects ? "Project reports" : "Employee reports")</h2>
+    <div class="row g-3 mb-3">
+        @foreach (var d in group)
+        {
+            <div class="col-md-6 col-xl-4">
+                <a class="panel h-100 d-block text-decoration-none report-card" asp-action="Report" asp-route-id="@d.Slug">
+                    <div class="d-flex align-items-start gap-2">
+                        <i data-lucide="@(d.Audience == ReportAudience.Projects ? "folder-kanban" : "user-round")"></i>
+                        <div>
+                            <div class="fw-semibold">@d.Title</div>
+                            <div class="small faint mt-1">@d.Description</div>
+                            <div class="small mt-2">
+                                @if (d.Supports(ReportFilters.Project)) { <span class="pill no-dot">Project</span> }
+                                @if (d.Supports(ReportFilters.Department)) { <span class="pill no-dot">Department</span> }
+                                @if (d.Supports(ReportFilters.Employee)) { <span class="pill no-dot">Employee</span> }
+                                @if (d.Supports(ReportFilters.DateRange)) { <span class="pill no-dot">Dates</span> }
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        }
+    </div>
+}

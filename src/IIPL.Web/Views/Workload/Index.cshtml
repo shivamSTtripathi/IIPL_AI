@@ -1,0 +1,116 @@
+@model IIPL.Application.Workload.WorkloadAnalyticsDto
+@using IIPL.Application.Workload
+@{
+    ViewData["Title"] = "Workload analytics";
+    ViewData["Subtitle"] = "Project workload of the employees you can see, against the workload limits. Hours are task estimates and self-reported work updates, never attendance time.";
+    var g = Model.Groups;
+    var l = Model.Limits;
+    string H(decimal h) => h.ToString("0.#", CultureInfo.InvariantCulture) + " h";
+    string LevelPill(WorkloadLevel level) => level switch
+    {
+        WorkloadLevel.Overloaded => "pill-danger",
+        WorkloadLevel.High => "pill-warning",
+        WorkloadLevel.Normal => "pill-success",
+        WorkloadLevel.Unassigned => "",
+        _ => "pill-accent",
+    };
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div id="workload-page" data-department="@Model.Filter.DepartmentId">
+    <form method="get" class="d-flex gap-2 mb-3 justify-content-between flex-wrap align-items-center">
+        <span class="faint small">Limits: @l.MaxActiveProjects active projects · @l.MaxOpenTasks open tasks · @H(l.MaxPendingHours) estimated work left · uneven above @l.UnevenCoefficientOfVariation.ToString("0.##", CultureInfo.InvariantCulture) variation</span>
+        <div class="d-flex gap-2">
+            <select class="form-select" name="departmentId" aria-label="Department" style="min-width:14rem">
+                <option value="">All departments</option>
+                @foreach (var d in Model.DepartmentOptions) { <option value="@d.Id" selected="@(Model.Filter.DepartmentId == d.Id)">@d.Name</option> }
+            </select>
+            <button class="btn btn-primary" type="submit"><i data-lucide="filter"></i></button>
+            <a class="btn btn-ghost" asp-controller="ProjectReports" asp-action="Report" asp-route-id="employee-workload" asp-route-departmentId="@Model.Filter.DepartmentId"><i data-lucide="file-spreadsheet"></i> Report</a>
+        </div>
+    </form>
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-4 col-xl"><div class="kpi danger"><div class="kpi-label"><i data-lucide="flame"></i>Excess pending work</div><div class="kpi-value">@g.ExcessivePending</div><div class="kpi-sub">over @l.MaxOpenTasks tasks or @H(l.MaxPendingHours)</div></div></div>
+        <div class="col-6 col-md-4 col-xl"><div class="kpi warning"><div class="kpi-label"><i data-lucide="folders"></i>Too many projects</div><div class="kpi-value">@g.TooManyProjects</div><div class="kpi-sub">more than @l.MaxActiveProjects active</div></div></div>
+        <div class="col-6 col-md-4 col-xl"><div class="kpi info"><div class="kpi-label"><i data-lucide="layers"></i>Several modules</div><div class="kpi-value">@g.MultipleModules</div><div class="kpi-sub">2 or more open modules</div></div></div>
+        <div class="col-6 col-md-4 col-xl"><div class="kpi"><div class="kpi-label"><i data-lucide="user-x"></i>No assignments</div><div class="kpi-value">@g.WithoutAssignments</div><div class="kpi-sub">no project, module or task</div></div></div>
+        <div class="col-6 col-md-4 col-xl"><div class="kpi warning"><div class="kpi-label"><i data-lucide="shield-alert"></i>Critical modules</div><div class="kpi-value">@g.HandlingCritical</div><div class="kpi-sub">people handling them · @g.SingleOwnerModules one-person module(s)</div></div></div>
+        <div class="col-6 col-md-4 col-xl"><div class="kpi @(g.UnevenDepartments > 0 ? "danger" : "success")"><div class="kpi-label"><i data-lucide="scale"></i>Uneven departments</div><div class="kpi-value">@g.UnevenDepartments</div><div class="kpi-sub">of @Model.Departments.Count department(s)</div></div></div>
+    </div>
+
+    <div class="panel mb-3">
+        <div class="panel-head"><h2 class="h6 mb-0"><i data-lucide="lightbulb"></i> Insights</h2></div>
+        <ul class="mb-0">@foreach (var i in Model.Insights) { <li class="mb-1">@i</li> }</ul>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-xl-8"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Load per employee</h3><span class="faint small">open tasks · estimated hours left · dashed lines are the limits</span></div><div id="wl-chart-employees" class="workload-chart"></div></div></div>
+        <div class="col-xl-4"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Workload levels</h3><span class="faint small">highest of projects, tasks, hours vs. limit</span></div><div id="wl-chart-levels" class="workload-chart"></div></div></div>
+        <div class="col-12"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Distribution by department</h3><span class="faint small">open tasks per person: lowest, average, highest</span></div><div id="wl-chart-departments" class="workload-chart"></div></div></div>
+    </div>
+
+    <div class="panel mb-3">
+        <div class="panel-head"><h2 class="h6 mb-0"><i data-lucide="users"></i> Employees</h2><span class="faint small">@Model.Employees.Count employee(s), busiest first</span></div>
+        @if (Model.Employees.Count == 0)
+        {
+            <div class="empty-state"><i data-lucide="users"></i><div>No employees in your scope.</div></div>
+        }
+        else
+        {
+            <div class="table-wrap"><table class="table table-hover align-middle table-sm">
+                <thead><tr><th>Employee</th><th>Department</th><th class="text-center">Projects</th><th class="text-center">Modules</th><th class="text-center">Critical</th><th class="text-center">Open tasks</th><th class="text-center">Overdue</th><th class="text-end">Est. hours left</th><th class="text-end">Recorded (30 days)</th><th>Level</th><th>Flags</th></tr></thead>
+                <tbody>
+                @foreach (var e in Model.Employees)
+                {
+                    <tr>
+                        <td><a class="fw-semibold" asp-controller="EmployeeWork" asp-action="Details" asp-route-id="@e.EmployeeId">@e.Name</a> <small class="faint">@e.Code</small></td>
+                        <td class="small">@e.Department</td>
+                        <td class="text-center @(e.ActiveProjects > l.MaxActiveProjects ? "text-danger fw-semibold" : "")">@e.ActiveProjects</td>
+                        <td class="text-center">@e.ActiveModules</td>
+                        <td class="text-center">@e.CriticalModules</td>
+                        <td class="text-center @(e.OpenTasks > l.MaxOpenTasks ? "text-danger fw-semibold" : "")">@e.OpenTasks</td>
+                        <td class="text-center @(e.OverdueTasks > 0 ? "text-danger" : "")">@e.OverdueTasks</td>
+                        <td class="text-end small @(e.RemainingHours > l.MaxPendingHours ? "text-danger fw-semibold" : "")">@H(e.RemainingHours)@if (e.OpenTasksWithoutEstimate > 0) { <span class="faint" title="Open tasks without an estimate"> +@e.OpenTasksWithoutEstimate?</span> }</td>
+                        <td class="text-end small">@H(e.HoursLast30Days)</td>
+                        <td><span class="pill no-dot @LevelPill(e.Level)">@e.Level · @((int)Math.Round(e.LoadRatio * 100))%</span></td>
+                        <td class="small">@string.Join(", ", e.Flags)</td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </div>
+
+    <div class="row g-3">
+        <div class="col-xl-6"><div class="panel h-100">
+            <div class="panel-head"><h2 class="h6 mb-0"><i data-lucide="user-round-check"></i> Modules depending on one person</h2></div>
+            @if (Model.SingleOwnerModules.Count == 0) { <span class="faint small">None.</span> }
+            else
+            {
+                <table class="table table-sm align-middle mb-0"><thead><tr><th>Project</th><th>Module</th><th>Only person</th></tr></thead><tbody>
+                @foreach (var m in Model.SingleOwnerModules)
+                {
+                    <tr><td>@m.ProjectCode</td><td><a asp-controller="ProjectModules" asp-action="Details" asp-route-projectId="@m.ProjectId" asp-route-id="@m.ModuleId">@m.Module</a> @if (m.IsCritical) { <span class="pill pill-danger no-dot">Critical</span> }</td><td>@m.Employee</td></tr>
+                }
+                </tbody></table>
+            }
+        </div></div>
+        <div class="col-xl-6"><div class="panel h-100">
+            <div class="panel-head"><h2 class="h6 mb-0"><i data-lucide="scale"></i> Departments</h2><span class="faint small">variation = standard deviation ÷ average of open tasks</span></div>
+            @if (Model.Departments.Count == 0) { <span class="faint small">None.</span> }
+            else
+            {
+                <table class="table table-sm align-middle mb-0"><thead><tr><th>Department</th><th class="text-center">People</th><th class="text-center">Avg tasks</th><th class="text-center">Range</th><th class="text-center">Variation</th><th></th></tr></thead><tbody>
+                @foreach (var d in Model.Departments)
+                {
+                    <tr><td>@d.Department</td><td class="text-center">@d.Employees</td><td class="text-center">@d.AverageOpenTasks.ToString("0.#", CultureInfo.InvariantCulture)</td>
+                        <td class="text-center">@d.MinOpenTasks – @d.MaxOpenTasks</td><td class="text-center">@d.CoefficientOfVariation.ToString("0.00", CultureInfo.InvariantCulture)</td>
+                        <td>@if (d.IsUneven) { <span class="pill pill-danger no-dot">Uneven</span> }</td></tr>
+                }
+                </tbody></table>
+            }
+        </div></div>
+    </div>
+</div>
+@section Vendor { <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script> }
+@section Scripts { <script src="~/js/pages/workload.js" asp-append-version="true"></script> }

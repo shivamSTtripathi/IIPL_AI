@@ -87,6 +87,38 @@ generate their own passwords and drop the databases afterwards. They never touch
 | Audit | Sign-ins, changes, and every view of another person's coordinates; viewer in the UI |
 | API | `/api/v1/auth`, `/attendance`, `/employees`, `/departments`, `/field-assignments`, `/dashboard` |
 
+## Phase 2: Projects & Work Intelligence
+
+An addition to the attendance system (attendance, field work, sign-in and organization features are unchanged). Details and
+decisions: `PHASE2_TRACKER.md`.
+
+| Area | What it does |
+|---|---|
+| Project master | Projects with code, client, department, manager, dates, priority, status, members and roles; archive instead of delete |
+| Modules | Modules per project with lead, members, estimates, priority, criticality and weighted progress |
+| Tasks | Tasks per module with assignees, estimates, due dates, status flow, blocked reasons; "My work" page with self-reported work updates |
+| Monitoring | Project and employee work monitoring, project dashboard (KPIs, charts, overdue and blocked work), activity history |
+| Dependencies | Module and task dependencies created or approved by authorized users only, circular dependencies refused, hard blocking with a project-manager override |
+| Dependency graph | Interactive graph of projects, modules, tasks, employees and dependencies, with filters |
+| Workload analytics | Load per employee against limits (3 active projects, 10 open tasks, 80 estimated hours; optional `ProjectWorkload` config section), single-owner modules, uneven departments, plain-language insights |
+| Reports | 9 project and employee reports with filters, Excel (.xlsx, ClosedXML) and CSV export |
+
+Hours in Phase 2 are task estimates and self-reported work updates. They are kept separate from attendance and are never used to
+measure productivity.
+
+**Permissions** (group `Projects`, 13 permissions, granted once at start-up to built-in roles): Managing Director and Administrator get all;
+Department Manager and Team Leader get View, ViewDependencies, ViewReports, ViewEmployeeWorkReports and UpdateOwnTasks; Employee gets
+View and UpdateOwnTasks; other roles get none. Change them in Roles & permissions.
+
+**Deploying the database change:** the additive migration `AddProjectWorkManagement` creates schema `proj` and its tables only.
+Back up the database, then either let the app apply migrations at start-up as before, or generate a reviewable script:
+
+```
+dotnet ef migrations script InitialCreate AddProjectWorkManagement --idempotent -p src/IIPL.Infrastructure -s src/IIPL.Web -o local/deploy/phase2.sql
+```
+
+Sample projects are seeded in Development only.
+
 ## Privacy by design
 
 - Location is read **only when the employee presses a button**. There is no background or continuous tracking, no camera,

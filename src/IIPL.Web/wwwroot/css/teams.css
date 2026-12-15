@@ -1,0 +1,187 @@
+/* IIPL Teams – Internal Communication UI (uses site.css dark/light theme tokens) */
+
+.teams-policy-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 9px 14px; margin-bottom: 12px; border-radius: 12px;
+    background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    font-size: .8rem; color: var(--text-2);
+}
+.teams-policy-bar strong { color: var(--text); }
+
+.teams-shell {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr) 0px;
+    height: calc(100vh - 205px);
+    min-height: 540px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: grid-template-columns .2s ease;
+}
+.teams-shell.show-info { grid-template-columns: 320px minmax(0, 1fr) 300px; }
+
+.teams-sidebar {
+    display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+}
+.teams-side-head { padding: 14px; border-bottom: 1px solid var(--border); display: grid; gap: 10px; }
+.teams-side-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.teams-filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.teams-pill-btn {
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+    border-radius: 999px; padding: 3px 10px; font-size: .74rem; font-weight: 600; cursor: pointer;
+    transition: all .15s;
+}
+.teams-pill-btn.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+.teams-conv-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.teams-conv-item {
+    display: flex; align-items: center; gap: 11px; padding: 10px; border-radius: 12px;
+    cursor: pointer; border: 1px solid transparent; background: transparent; text-align: left; width: 100%;
+    color: var(--text); transition: background .15s, border-color .15s;
+}
+.teams-conv-item:hover { background: var(--surface-2); }
+.teams-conv-item.active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+
+.teams-avatar {
+    position: relative; width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    display: inline-grid; place-items: center; font-weight: 700; font-size: .85rem; color: #fff;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+}
+.teams-avatar.group { background: linear-gradient(135deg, #14b8a6, #0284c7); }
+.teams-avatar.sm { width: 32px; height: 32px; border-radius: 9px; font-size: .74rem; }
+.presence-dot {
+    position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%;
+    border: 2px solid var(--surface); background: var(--text-3);
+}
+.presence-dot.Online { background: var(--success); }
+.presence-dot.Away { background: var(--warning); }
+.presence-dot.Offline { background: var(--text-3); }
+
+.teams-conv-meta { flex: 1; min-width: 0; }
+.teams-conv-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.teams-conv-title { font-weight: 600; font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.teams-conv-time { font-size: .7rem; color: var(--text-3); flex-shrink: 0; }
+.teams-conv-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+.teams-conv-preview { font-size: .77rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.teams-unread-pill {
+    min-width: 19px; height: 19px; padding: 0 6px; border-radius: 999px;
+    background: var(--accent); color: #04121f; font-size: .68rem; font-weight: 700;
+    display: inline-grid; place-items: center; flex-shrink: 0;
+}
+[data-bs-theme="light"] .teams-unread-pill { color: #fff; }
+
+.teams-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--app-bg-2); }
+.teams-empty-main { flex: 1; display: grid; place-items: center; text-align: center; padding: 32px; color: var(--text-3); }
+.teams-chat-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.teams-chat-head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.teams-chat-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+.teams-messages {
+    flex: 1; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px;
+}
+.teams-date-sep {
+    align-self: center; font-size: .72rem; font-weight: 600; color: var(--text-3);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px; margin: 6px 0;
+}
+.teams-sys-msg {
+    align-self: center; font-size: .76rem; color: var(--text-3); padding: 4px 12px;
+    background: var(--surface-2); border-radius: 999px; border: 1px solid var(--border);
+}
+
+.teams-msg-row { display: flex; flex-direction: column; max-width: 74%; position: relative; }
+.teams-msg-row.mine { align-self: flex-end; align-items: flex-end; }
+.teams-msg-row.theirs { align-self: flex-start; align-items: flex-start; }
+
+.teams-msg-sender { font-size: .72rem; font-weight: 600; color: var(--text-2); margin: 0 4px 3px; }
+.teams-bubble {
+    position: relative; padding: 10px 14px; border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--border); color: var(--text);
+    word-break: break-word; white-space: pre-wrap; line-height: 1.45;
+}
+.teams-msg-row.mine .teams-bubble {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.teams-msg-row.deleted .teams-bubble { font-style: italic; color: var(--text-3); }
+
+.teams-reply-quote {
+    border-left: 3px solid var(--accent); padding: 4px 9px; margin-bottom: 6px;
+    background: var(--surface-2); border-radius: 6px; font-size: .76rem; color: var(--text-2);
+}
+.teams-reply-quote strong { display: block; color: var(--accent); font-size: .72rem; }
+
+.teams-att-card {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px;
+    border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.teams-att-info { flex: 1; min-width: 0; }
+.teams-att-name { font-size: .82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.teams-att-meta { font-size: .7rem; color: var(--text-3); }
+
+.teams-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.teams-react-pill {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+    border-radius: 999px; padding: 1px 8px; font-size: .74rem; cursor: pointer;
+}
+.teams-react-pill.mine { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.teams-msg-foot { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: .69rem; color: var(--text-3); padding: 0 4px; }
+.teams-msg-actions {
+    display: none; gap: 2px; position: absolute; top: -14px; right: 6px; z-index: 4;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 2px;
+    box-shadow: var(--shadow);
+}
+.teams-msg-row.theirs .teams-msg-actions { right: auto; left: 6px; }
+.teams-msg-row:hover .teams-msg-actions { display: inline-flex; }
+.teams-act-btn {
+    border: none; background: transparent; color: var(--text-2); width: 26px; height: 24px;
+    border-radius: 6px; display: inline-grid; place-items: center; cursor: pointer; font-size: .75rem;
+}
+.teams-act-btn:hover { background: var(--surface-2); color: var(--accent); }
+.teams-act-btn [data-lucide] { width: 14px; height: 14px; }
+
+.teams-typing { min-height: 20px; padding: 2px 20px; font-size: .74rem; color: var(--accent); font-style: italic; }
+
+.teams-composer {
+    padding: 12px 16px; background: var(--surface); border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 8px; position: relative;
+}
+.teams-reply-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 12px; border-radius: 10px; background: var(--surface-2);
+    border-left: 3px solid var(--accent); font-size: .78rem;
+}
+.teams-compose-row { display: flex; align-items: flex-end; gap: 8px; }
+.teams-compose-row textarea { resize: none; min-height: 42px; max-height: 130px; }
+.teams-emoji-pop {
+    position: absolute; bottom: 72px; left: 16px; z-index: 20;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px;
+    padding: 8px; box-shadow: var(--shadow); display: flex; gap: 6px; flex-wrap: wrap; max-width: 270px;
+}
+.teams-emoji-btn {
+    border: none; background: transparent; font-size: 1.2rem; padding: 4px 6px; border-radius: 8px; cursor: pointer;
+}
+.teams-emoji-btn:hover { background: var(--surface-2); }
+
+.teams-info-pane {
+    border-left: 1px solid var(--border); background: var(--surface);
+    overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+}
+.teams-info-inner { padding: 16px; overflow-y: auto; flex: 1; display: grid; gap: 18px; align-content: start; }
+
+@media (max-width: 991.98px) {
+    .teams-shell { grid-template-columns: 1fr; height: auto; min-height: 72vh; }
+    .teams-shell.show-info { grid-template-columns: 1fr; }
+    .teams-shell.has-active .teams-sidebar { display: none; }
+    .teams-shell:not(.has-active) .teams-main { display: none; }
+    .teams-info-pane { display: none; }
+    .teams-shell.show-info .teams-info-pane { display: flex; border-left: none; border-top: 1px solid var(--border); }
+    .teams-msg-row { max-width: 88%; }
+}
