@@ -2,6 +2,7 @@
     ViewData["Title"] = "Live dashboard";
     ViewData["Subtitle"] = "Who is in, who is late, and who is in the field — updated live";
     var departments = (IReadOnlyList<IIPL.Application.Organization.DepartmentDto>)ViewBag.Departments;
+    var showProjectStats = await UserCtx.CanAsync(Permissions.Projects.ViewReports);
 }
 <div id="mgmt-page">
     <div class="panel mb-4 py-3">
@@ -84,6 +85,9 @@
         </div>
     </div>
 </div>
+@* Phase 2: project monitoring panel (separate from the attendance figures above). *@
+@if (showProjectStats) { <partial name="_ProjectStatsPanel" /> }
+@section Styles { @if (showProjectStats) { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> } }
 @section Vendor {
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.7/dist/browser/signalr.min.js"></script>
@@ -91,4 +95,5 @@
 @section Scripts {
     <script src="~/js/realtime.js" asp-append-version="true"></script>
     <script src="~/js/pages/management.js" asp-append-version="true"></script>
+    @if (showProjectStats) { <script src="~/js/pages/project-stats.js" asp-append-version="true"></script> }
 }

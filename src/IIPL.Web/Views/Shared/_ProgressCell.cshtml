@@ -1,0 +1,10 @@
+@model int?
+@* Phase 2: progress bar, or "No tasks" when there is nothing to measure. *@
+@if (Model is { } pct)
+{
+    <div class="proj-progress" title="Weighted by estimated hours"><div class="proj-progress-bar" style="width:@(pct)%"></div></div><small class="faint">@pct%</small>
+}
+else
+{
+    <small class="faint">No tasks</small>
+}

@@ -62,6 +62,24 @@ public static class Permissions
         public const string ViewManagement = "Dashboard.ViewManagement";
     }
 
+    /// <summary>Phase 2: project, module, task, workload and dependency management.</summary>
+    public static class Projects
+    {
+        public const string View = "Projects.View";
+        public const string Create = "Projects.Create";
+        public const string Edit = "Projects.Edit";
+        public const string Manage = "Projects.Manage";
+        public const string AssignEmployees = "Projects.AssignEmployees";
+        public const string ManageModules = "Projects.ManageModules";
+        public const string ManageTasks = "Projects.ManageTasks";
+        public const string UpdateOwnTasks = "Projects.UpdateOwnTasks";
+        public const string ViewAllEmployeeTasks = "Projects.ViewAllEmployeeTasks";
+        public const string ViewDependencies = "Projects.ViewDependencies";
+        public const string ManageDependencies = "Projects.ManageDependencies";
+        public const string ViewReports = "Projects.ViewReports";
+        public const string ViewEmployeeWorkReports = "Projects.ViewEmployeeWorkReports";
+    }
+
     public sealed record PermissionInfo(string Name, string Group, string Description);
 
     private static readonly Dictionary<string, string> Descriptions = new(StringComparer.Ordinal)
@@ -86,6 +104,19 @@ public static class Permissions
         [Field.Assign] = "Create field assignments for employees in scope",
         [Field.Review] = "Review completed field visits in scope",
         [Dashboard.ViewManagement] = "Open the management (MD/manager) dashboard",
+        [Projects.View] = "View projects in scope (own assignments, or all with 'view all employee tasks')",
+        [Projects.Create] = "Create projects",
+        [Projects.Edit] = "Edit project details, dates, priority and status",
+        [Projects.Manage] = "Activate, deactivate, archive and restore projects and assign project managers",
+        [Projects.AssignEmployees] = "Add and release project members in any project",
+        [Projects.ManageModules] = "Create and edit modules and module assignments in any project",
+        [Projects.ManageTasks] = "Create, assign and edit tasks in any project",
+        [Projects.UpdateOwnTasks] = "Update own tasks, progress, blockers and daily work updates",
+        [Projects.ViewAllEmployeeTasks] = "View every employee's projects, tasks and work updates",
+        [Projects.ViewDependencies] = "View module/task dependencies and the dependency graph",
+        [Projects.ManageDependencies] = "Create, approve and remove module and task dependencies",
+        [Projects.ViewReports] = "View project reports, project dashboard statistics and exports",
+        [Projects.ViewEmployeeWorkReports] = "View employee work, workload and contribution reports",
     };
 
     public static IReadOnlyList<PermissionInfo> All { get; } = typeof(Permissions)

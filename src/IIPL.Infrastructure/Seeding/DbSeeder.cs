@@ -4,6 +4,7 @@ using IIPL.Domain.Attendance;
 using IIPL.Domain.Common;
 using IIPL.Domain.Field;
 using IIPL.Domain.Organization;
+using IIPL.Domain.Projects;
 using IIPL.Domain.Scheduling;
 using IIPL.Infrastructure.Identity;
 using IIPL.Infrastructure.Persistence;
@@ -60,12 +61,25 @@ public sealed class DbSeeder(
         if (allowSampleData && options.Value.SampleData)
         {
             await SeedSampleDataAsync(cancellationToken);
+            await SeedSampleProjectsAsync(cancellationToken);
+            await SeedSampleModulesAsync(cancellationToken);
+            await SeedSampleTasksAsync(cancellationToken);
+            await SeedSampleDependenciesAsync(cancellationToken);
         }
     }
 
-    private async Task SeedPermissionsAndRolesAsync(CancellationToken cancellationToken)
+    // Runs in one transaction so new permission rows and their one-time grants to existing roles are saved together.
+    private async Task SeedPermissionsAndRolesAsync(CancellationToken cancellationToken) =>
+        await db.ExecuteInTransactionAsync(async ct =>
+        {
+            await SeedPermissionsAndRolesCoreAsync(ct);
+            return true;
+        }, cancellationToken);
+
+    private async Task SeedPermissionsAndRolesCoreAsync(CancellationToken cancellationToken)
     {
         var existing = await db.Permissions.ToDictionaryAsync(p => p.Name, cancellationToken);
+        var newlyAdded = new HashSet<string>(StringComparer.Ordinal);
         foreach (var p in Permissions.All)
         {
             if (existing.TryGetValue(p.Name, out var row))
@@ -76,6 +90,7 @@ public sealed class DbSeeder(
             else
             {
                 db.Permissions.Add(new Permission { Name = p.Name, Group = p.Group, Description = p.Description });
+                newlyAdded.Add(p.Name);
             }
         }
 
@@ -95,12 +110,22 @@ public sealed class DbSeeder(
 
             // Default permissions are applied only when a role is first created, so later admin changes are kept.
             // The Super Administrator always receives every permission, including ones added in later releases.
-            if (isNew || def.Name == SystemRoles.SuperAdministrator)
+            // Permissions introduced by a later release (inserted in this run) are granted once to existing roles whose defaults
+            // include them. A permission is "new" only on the run that inserts it, so later admin removals are never undone.
+            var toGrant = isNew || def.Name == SystemRoles.SuperAdministrator
+                ? def.Permissions
+                : def.Permissions.Where(newlyAdded.Contains).ToList();
+            if (toGrant.Count > 0)
             {
                 var current = await db.RolePermissions.Where(rp => rp.RoleId == role.Id).Select(rp => rp.PermissionId).ToListAsync(cancellationToken);
-                foreach (var id in def.Permissions.Select(n => permissionIds[n]).Except(current))
+                foreach (var id in toGrant.Select(n => permissionIds[n]).Except(current))
                 {
                     db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = id });
+                }
+
+                if (!isNew && def.Name != SystemRoles.SuperAdministrator)
+                {
+                    logger.LogInformation("Granted {Count} new permission(s) to existing role {Role}", toGrant.Count, def.Name);
                 }
             }
         }
@@ -430,5 +455,398 @@ public sealed class DbSeeder(
         var dLat = distance * Math.Cos(bearing) / 111_320d;
         var dLng = distance * Math.Sin(bearing) / (111_320d * Math.Cos((double)centre.Latitude * Math.PI / 180));
         return new GeoPoint(centre.Latitude + (decimal)dLat, centre.Longitude + (decimal)dLng);
+    }
+    private sealed record SampleProject(string Code, string Name, string Description, string Objectives, string Dept, ProjectStatus Status,
+        ProjectPriority Priority, int StartOffsetDays, int DurationDays, string ManagerKey, (string Key, ProjectMemberRole Role, string Responsibility)[] Members);
+
+    /// <summary>
+    /// Phase 2 sample projects (development only). Runs once: skipped when any project exists or the sample employees are missing.
+    /// Modules, tasks and dependencies are added to this sample data in later Phase 2 steps.
+    /// </summary>
+    private async Task SeedSampleProjectsAsync(CancellationToken cancellationToken)
+    {
+        if (await db.Projects.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var emails = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["devmgr"] = "ankit.verma", ["tl"] = "neha.gupta", ["dev1"] = "rohan.das", ["dev2"] = "sneha.iyer", ["dev3"] = "karan.malhotra",
+            ["salesmgr"] = "pooja.nair", ["sales1"] = "amit.patel", ["sales2"] = "divya.reddy", ["field1"] = "farhan.ali", ["acc1"] = "kavita.menon",
+        };
+        var addresses = emails.Values.Select(v => $"{v}@{SampleEmailDomain}").ToList();
+        var byEmail = await db.Employees.Where(e => e.IsSampleData && addresses.Contains(e.Email))
+            .ToDictionaryAsync(e => e.Email, e => e.Id, cancellationToken);
+        if (byEmail.Count != emails.Count)
+        {
+            return;
+        }
+
+        int Emp(string key) => byEmail[$"{emails[key]}@{SampleEmailDomain}"];
+        var departments = await db.Departments.ToDictionaryAsync(d => d.Code, d => d.Id, cancellationToken);
+        var today = IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime);
+
+        var samples = new[]
+        {
+            new SampleProject("DMS", "IIPL DMS Application (Sample)", "Document management system for internal documents.",
+                "Secure upload, viewing and reporting of company documents.", "DEV", ProjectStatus.InProgress, ProjectPriority.High, -45, 120, "tl",
+                [("dev1", ProjectMemberRole.Member, "Authentication and JWT"), ("dev2", ProjectMemberRole.Member, "Document upload API"),
+                 ("dev3", ProjectMemberRole.Member, "PDF viewer and frontend"), ("devmgr", ProjectMemberRole.Reviewer, "Architecture review")]),
+            new SampleProject("HMS", "Hospital Management System (Sample)", "Patient, appointment and billing management.",
+                "Digitise patient registration, appointments and billing.", "DEV", ProjectStatus.Planning, ProjectPriority.Medium, 10, 180, "devmgr",
+                [("tl", ProjectMemberRole.Lead, "Technical lead"), ("dev1", ProjectMemberRole.Member, "Authentication module"),
+                 ("dev3", ProjectMemberRole.Member, "Appointment management")]),
+            new SampleProject("CRM", "Sales CRM Rollout (Sample)", "Customer relationship management rollout for the sales team.",
+                "Track leads and customer visits in one place.", "SALES", ProjectStatus.OnHold, ProjectPriority.Medium, -30, 90, "salesmgr",
+                [("sales1", ProjectMemberRole.Member, "Lead capture"), ("sales2", ProjectMemberRole.Member, "Customer data migration"),
+                 ("dev2", ProjectMemberRole.Member, "CRM integration API"), ("acc1", ProjectMemberRole.Observer, "Billing requirements")]),
+        };
+
+        foreach (var sp in samples)
+        {
+            var start = today.AddDays(sp.StartOffsetDays);
+            var project = new Project(sp.Code, sp.Name, sp.Description, sp.Objectives, departments.TryGetValue(sp.Dept, out var deptId) ? deptId : null, sp.Priority,
+                sp.Status, start, start.AddDays(sp.DurationDays), isSampleData: true);
+            project.SetManager(Emp(sp.ManagerKey));
+            db.Projects.Add(project);
+            await db.SaveChangesAsync(cancellationToken);
+
+            var assignedOn = start < today ? start : today;
+            db.ProjectMembers.Add(new ProjectMember(project.Id, Emp(sp.ManagerKey), ProjectMemberRole.Manager, "Project manager", assignedOn));
+            foreach (var (key, role, responsibility) in sp.Members)
+            {
+                db.ProjectMembers.Add(new ProjectMember(project.Id, Emp(key), role, responsibility, assignedOn));
+            }
+
+            db.ProjectActivities.Add(new ProjectActivity(clock.GetUtcNow().UtcDateTime, project.Id, null, null, null, null, "system",
+                ProjectActivityType.ProjectCreated, $"Sample project {project.Code} created", null, null, null));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        // History example: a field executive who previously supported the CRM project.
+        var crm = await db.Projects.FirstAsync(p => p.Code == "CRM", cancellationToken);
+        var past = new ProjectMember(crm.Id, Emp("field1"), ProjectMemberRole.Member, "Field requirements gathering", today.AddDays(-30));
+        past.Release(today.AddDays(-10), "Requirements phase finished");
+        db.ProjectMembers.Add(past);
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Sample projects created: {Count}", samples.Length);
+    }
+
+    /// <summary>
+    /// Development-only sample modules for the sample projects (Phase 2, Step 4). Runs once: skipped when any module exists.
+    /// Module members are always current members of the project, and employees work on several modules.
+    /// </summary>
+    private async Task SeedSampleModulesAsync(CancellationToken cancellationToken)
+    {
+        if (await db.ProjectModules.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var projects = await db.Projects.Where(p => p.IsSampleData && !p.IsArchived).ToDictionaryAsync(p => p.Code, cancellationToken);
+        var members = await db.ProjectMembers.Where(m => m.ReleasedOn == null && m.Project!.IsSampleData)
+            .Select(m => new { m.ProjectId, m.EmployeeId, m.AssignedOn, m.Employee!.Email })
+            .ToListAsync(cancellationToken);
+        var today = IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime);
+
+        // (project, module, priority, critical, status, start offset, due offset, [(email prefix, responsibility, lead)])
+        var samples = new (string Project, string Module, ProjectPriority Priority, bool Critical, ModuleStatus Status, int Start, int Due,
+            (string Who, string Responsibility, bool Lead)[] Team)[]
+        {
+            ("DMS", "Authentication", ProjectPriority.High, true, ModuleStatus.InProgress, -40, 10,
+                [("rohan.das", "Login and JWT", true), ("sneha.iyer", "Password reset", false)]),
+            ("DMS", "Document Upload", ProjectPriority.High, true, ModuleStatus.InProgress, -30, 25,
+                [("sneha.iyer", "Upload API", true), ("rohan.das", "File validation", false)]),
+            ("DMS", "Document Viewer", ProjectPriority.Medium, false, ModuleStatus.NotStarted, 0, 45,
+                [("karan.malhotra", "PDF viewer", true)]),
+            ("DMS", "Database", ProjectPriority.High, false, ModuleStatus.Completed, -45, -20,
+                [("ankit.verma", "Schema review", true), ("rohan.das", "Migrations", false)]),
+            ("DMS", "Frontend", ProjectPriority.Medium, false, ModuleStatus.InProgress, -20, 60,
+                [("karan.malhotra", "UI screens", true), ("sneha.iyer", "Upload screen", false)]),
+            ("HMS", "Authentication", ProjectPriority.High, true, ModuleStatus.NotStarted, 10, 40,
+                [("rohan.das", "Login and roles", true)]),
+            ("HMS", "Patient Management", ProjectPriority.High, true, ModuleStatus.NotStarted, 20, 90,
+                [("neha.gupta", "Patient registration", true), ("rohan.das", "Patient search", false)]),
+            ("HMS", "Appointment Management", ProjectPriority.Medium, false, ModuleStatus.NotStarted, 30, 110,
+                [("karan.malhotra", "Booking calendar", true), ("neha.gupta", "Doctor schedules", false)]),
+            ("HMS", "Billing Management", ProjectPriority.Medium, false, ModuleStatus.NotStarted, 60, 150,
+                [("ankit.verma", "Billing rules", true), ("karan.malhotra", "Invoice screens", false)]),
+            ("CRM", "Lead Capture", ProjectPriority.High, false, ModuleStatus.OnHold, -30, 20,
+                [("amit.patel", "Lead forms", true), ("divya.reddy", "Lead import", false)]),
+            ("CRM", "Customer Data Migration", ProjectPriority.Medium, false, ModuleStatus.OnHold, -20, 40,
+                [("divya.reddy", "Data mapping", true), ("sneha.iyer", "Integration API", false)]),
+        };
+
+        var created = 0;
+        var sort = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var s in samples)
+        {
+            if (!projects.TryGetValue(s.Project, out var project))
+            {
+                continue;
+            }
+
+            sort[s.Project] = sort.GetValueOrDefault(s.Project) + 10;
+            var start = today.AddDays(s.Start);
+            if (project.StartDate is { } projectStart && start < projectStart)
+            {
+                start = projectStart;
+            }
+
+            var due = today.AddDays(s.Due);
+            if (due < start)
+            {
+                due = start;
+            }
+
+            var module = new ProjectModule(project.Id, s.Module, $"Sample module of {project.Code}.", null, s.Priority, start, due, s.Critical, sort[s.Project]);
+            module.ChangeStatus(s.Status, due < today ? due : today);
+            db.ProjectModules.Add(module);
+            await db.SaveChangesAsync(cancellationToken);
+
+            foreach (var (who, responsibility, lead) in s.Team)
+            {
+                var pm = members.FirstOrDefault(m => m.ProjectId == project.Id && m.Email == $"{who}@{SampleEmailDomain}");
+                if (pm is not null)
+                {
+                    db.ModuleMembers.Add(new ModuleMember(module.Id, pm.EmployeeId, responsibility, lead, pm.AssignedOn));
+                }
+            }
+
+            db.ProjectActivities.Add(new ProjectActivity(clock.GetUtcNow().UtcDateTime, project.Id, module.Id, null, null, null, "system",
+                ProjectActivityType.ModuleCreated, $"Sample module \"{module.Name}\" created", null, null, null));
+            created++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (created > 0)
+        {
+            logger.LogInformation("Sample project modules created: {Count}", created);
+        }
+    }
+
+    /// <summary>
+    /// Development-only sample tasks, assignments and self-reported work updates for the sample projects (Phase 2, Step 5).
+    /// Runs once: skipped when any task exists. Assignees are always members of the task's module.
+    /// </summary>
+    private async Task SeedSampleTasksAsync(CancellationToken cancellationToken)
+    {
+        if (await db.ProjectTasks.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var projects = await db.Projects.Where(p => p.IsSampleData && !p.IsArchived).ToDictionaryAsync(p => p.Code, cancellationToken);
+        var modules = await db.ProjectModules.Where(m => m.Project!.IsSampleData).ToListAsync(cancellationToken);
+        var moduleMembers = await db.ModuleMembers.Where(mm => mm.ReleasedOn == null && mm.Module!.Project!.IsSampleData)
+            .Select(mm => new { mm.ModuleId, mm.EmployeeId, mm.AssignedOn, mm.Employee!.Email })
+            .ToListAsync(cancellationToken);
+        if (projects.Count == 0 || modules.Count == 0)
+        {
+            return;
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = IndiaTime.DateOf(now);
+        var S = ProjectTaskStatus.Backlog;
+        var samples = new (string Project, string Module, string Title, decimal Hours, int Start, int Due, ProjectTaskStatus Status, int Progress,
+            string? Blocked, string[] Who)[]
+        {
+            ("DMS", "Authentication", "Login API with JWT", 16, -40, -25, ProjectTaskStatus.Completed, 100, null, ["rohan.das"]),
+            ("DMS", "Authentication", "Password reset flow", 12, -10, 3, ProjectTaskStatus.InProgress, 40, null, ["sneha.iyer"]),
+            ("DMS", "Authentication", "Role-based authorization", 10, 2, 10, ProjectTaskStatus.ToDo, 0, null, ["rohan.das"]),
+            ("DMS", "Document Upload", "Upload API endpoint", 20, -12, 5, ProjectTaskStatus.InProgress, 60, null, ["sneha.iyer", "rohan.das"]),
+            ("DMS", "Document Upload", "File type and size validation", 6, -8, -2, ProjectTaskStatus.Blocked, 20,
+                "Waiting for the list of allowed file types from the document owners", ["rohan.das"]),
+            ("DMS", "Document Viewer", "PDF viewer component", 24, 10, 40, S, 0, null, ["karan.malhotra"]),
+            ("DMS", "Database", "Database schema design", 12, -45, -35, ProjectTaskStatus.Completed, 100, null, ["ankit.verma"]),
+            ("DMS", "Database", "Migration scripts", 8, -35, -22, ProjectTaskStatus.Completed, 100, null, ["rohan.das"]),
+            ("DMS", "Frontend", "Upload screen UI", 14, -14, 2, ProjectTaskStatus.UnderReview, 90, null, ["karan.malhotra", "sneha.iyer"]),
+            ("DMS", "Frontend", "Dashboard layout", 10, -10, -3, ProjectTaskStatus.InProgress, 30, null, ["karan.malhotra"]),
+            ("HMS", "Authentication", "Reuse the DMS login module", 8, 10, 25, ProjectTaskStatus.ToDo, 0, null, ["rohan.das"]),
+            ("HMS", "Patient Management", "Patient registration form", 16, 20, 45, ProjectTaskStatus.ToDo, 0, null, ["neha.gupta"]),
+            ("HMS", "Appointment Management", "Booking calendar design", 12, 30, 60, S, 0, null, ["karan.malhotra"]),
+            ("HMS", "Billing Management", "Billing rules document", 6, 60, 80, S, 0, null, ["ankit.verma"]),
+            ("CRM", "Lead Capture", "Lead capture form", 10, -25, -5, ProjectTaskStatus.InProgress, 50, null, ["amit.patel"]),
+            ("CRM", "Lead Capture", "Import leads from Excel", 6, -20, -10, ProjectTaskStatus.Cancelled, 0, null, ["divya.reddy"]),
+            ("CRM", "Customer Data Migration", "Map legacy customer fields", 8, -15, 10, ProjectTaskStatus.Blocked, 10,
+                "Project on hold until the budget is approved", ["divya.reddy"]),
+        };
+
+        var created = new Dictionary<string, ProjectTask>(StringComparer.Ordinal);
+        foreach (var t in samples)
+        {
+            if (!projects.TryGetValue(t.Project, out var project) || modules.FirstOrDefault(m => m.ProjectId == project.Id && m.Name == t.Module) is not { } module)
+            {
+                continue;
+            }
+
+            var start = today.AddDays(t.Start);
+            var task = new ProjectTask(project.Id, module.Id, project.AllocateTaskNumber(), t.Title, $"Sample task in {module.Name}.", ProjectPriority.Medium,
+                start, today.AddDays(t.Due), t.Hours, project.ProjectManagerEmployeeId);
+            var started = now.AddDays(Math.Min(t.Start, -1));
+            switch (t.Status)
+            {
+                case ProjectTaskStatus.ToDo:
+                    task.ChangeStatus(ProjectTaskStatus.ToDo, now);
+                    break;
+                case ProjectTaskStatus.InProgress or ProjectTaskStatus.UnderReview or ProjectTaskStatus.Blocked:
+                    task.ChangeStatus(ProjectTaskStatus.InProgress, started);
+                    task.UpdateProgress(t.Progress, started);
+                    if (t.Status != ProjectTaskStatus.InProgress)
+                    {
+                        task.ChangeStatus(t.Status, now, t.Blocked);
+                    }
+
+                    break;
+                case ProjectTaskStatus.Completed:
+                    task.ChangeStatus(ProjectTaskStatus.InProgress, started);
+                    task.ChangeStatus(ProjectTaskStatus.Completed, now.AddDays(t.Due));
+                    break;
+                case ProjectTaskStatus.Cancelled:
+                    task.ChangeStatus(ProjectTaskStatus.Cancelled, now);
+                    break;
+            }
+
+            db.ProjectTasks.Add(task);
+            await db.SaveChangesAsync(cancellationToken);
+
+            var primary = true;
+            foreach (var who in t.Who)
+            {
+                var mm = moduleMembers.FirstOrDefault(x => x.ModuleId == module.Id && x.Email == $"{who}@{SampleEmailDomain}");
+                if (mm is null)
+                {
+                    continue;
+                }
+
+                db.TaskAssignments.Add(new TaskAssignment(task.Id, mm.EmployeeId, primary, mm.AssignedOn));
+                primary = false;
+            }
+
+            db.ProjectActivities.Add(new ProjectActivity(now, project.Id, module.Id, task.Id, null, null, "system", ProjectActivityType.TaskCreated,
+                $"Sample task {project.Code}-{task.TaskNumber} \"{task.Title}\" created", null, null, null));
+            if (t.Blocked is not null)
+            {
+                db.ProjectActivities.Add(new ProjectActivity(now, project.Id, module.Id, task.Id, null, null, "system", ProjectActivityType.BlockerReported,
+                    $"Blocker reported on {project.Code}-{task.TaskNumber}", t.Blocked, null, null));
+            }
+
+            created[t.Title] = task;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        // A few self-reported work updates (kept separate from attendance).
+        var employees = await db.Employees.Where(e => e.IsSampleData).ToDictionaryAsync(e => e.Email, e => e.Id, cancellationToken);
+        var updates = new (string Who, string Task, int Day, decimal Hours, string Summary, string? Blockers)[]
+        {
+            ("sneha.iyer", "Upload API endpoint", -3, 4, "Built the multipart upload endpoint and storage service.", null),
+            ("sneha.iyer", "Password reset flow", -2, 3, "Reset token generation and email template.", null),
+            ("sneha.iyer", "Upload API endpoint", -1, 5, "Added chunked uploads and progress events.", null),
+            ("rohan.das", "Upload API endpoint", -2, 3, "Reviewed the upload API and added unit tests.", null),
+            ("rohan.das", "File type and size validation", -1, 2, "Size limits done; file type rules pending.", "Allowed file types not confirmed yet."),
+            ("karan.malhotra", "Upload screen UI", -2, 6, "Drag-and-drop upload screen with progress bar.", null),
+            ("karan.malhotra", "Dashboard layout", -1, 4, "Dashboard grid and widgets skeleton.", null),
+            ("amit.patel", "Lead capture form", -6, 3, "Lead form fields and validation.", null),
+        };
+        foreach (var u in updates)
+        {
+            if (!created.TryGetValue(u.Task, out var task) || !employees.TryGetValue($"{u.Who}@{SampleEmailDomain}", out var employeeId))
+            {
+                continue;
+            }
+
+            db.EmployeeWorkUpdates.Add(new EmployeeWorkUpdate(employeeId, today.AddDays(u.Day), task.ProjectId, task.ModuleId, task.Id, u.Hours, u.Summary,
+                u.Blockers, null));
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Sample project tasks created: {Count}", created.Count);
+    }
+
+    /// <summary>
+    /// Development-only sample dependencies (Phase 2, Step 7), mirroring the example "Authentication → Patient Management → Appointment
+    /// Management → Billing Management" plus a few DMS module and task dependencies, one of them behind a blocked, overdue task so a delayed
+    /// chain is visible. Runs once: skipped when any dependency exists (deleted ones included). Only sample projects are touched.
+    /// </summary>
+    private async Task SeedSampleDependenciesAsync(CancellationToken cancellationToken)
+    {
+        if (await db.ModuleDependencies.IgnoreQueryFilters().AnyAsync(cancellationToken)
+            || await db.TaskDependencies.IgnoreQueryFilters().AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var projects = await db.Projects.Where(p => p.IsSampleData && !p.IsArchived).ToDictionaryAsync(p => p.Code, cancellationToken);
+        if (!projects.ContainsKey("DMS") && !projects.ContainsKey("HMS"))
+        {
+            return;
+        }
+
+        var ids = projects.Values.Select(p => p.Id).ToList();
+        var modules = await db.ProjectModules.Where(m => ids.Contains(m.ProjectId)).ToListAsync(cancellationToken);
+        var tasks = await db.ProjectTasks.Where(t => ids.Contains(t.ProjectId)).ToListAsync(cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var count = 0;
+
+        void Activity(Project project, int? moduleId, int? taskId, string summary) =>
+            db.ProjectActivities.Add(new ProjectActivity(now, project.Id, moduleId, taskId, null, null, "system", ProjectActivityType.DependencyAdded,
+                summary, null, null, null));
+
+        foreach (var (code, dependent, prerequisite) in new[]
+        {
+            ("HMS", "Patient Management", "Authentication"),
+            ("HMS", "Appointment Management", "Patient Management"),
+            ("HMS", "Billing Management", "Appointment Management"),
+            ("DMS", "Document Upload", "Database"),
+            ("DMS", "Document Viewer", "Document Upload"),
+        })
+        {
+            if (!projects.TryGetValue(code, out var project)
+                || modules.FirstOrDefault(m => m.ProjectId == project.Id && m.Name == dependent) is not { } d
+                || modules.FirstOrDefault(m => m.ProjectId == project.Id && m.Name == prerequisite) is not { } pre)
+            {
+                continue;
+            }
+
+            db.ModuleDependencies.Add(new ModuleDependency(project.Id, d.Id, pre.Id, DependencyStatus.Approved, "Sample dependency",
+                project.ProjectManagerEmployeeId, now));
+            Activity(project, d.Id, null, $"Sample dependency: module \"{d.Name}\" waits for \"{pre.Name}\"");
+            project.TouchGraph();
+            count++;
+        }
+
+        foreach (var (code, dependent, prerequisite, proposedBy) in new (string, string, string, string?)[]
+        {
+            ("DMS", "Upload API endpoint", "Database schema design", null),
+            ("DMS", "Role-based authorization", "Login API with JWT", null),
+            ("DMS", "Upload screen UI", "Upload API endpoint", null),
+            ("DMS", "PDF viewer component", "File type and size validation", null),
+            ("DMS", "Dashboard layout", "Role-based authorization", "karan.malhotra"),
+        })
+        {
+            if (!projects.TryGetValue(code, out var project)
+                || tasks.FirstOrDefault(t => t.ProjectId == project.Id && t.Title == dependent) is not { } d
+                || tasks.FirstOrDefault(t => t.ProjectId == project.Id && t.Title == prerequisite) is not { } pre)
+            {
+                continue;
+            }
+
+            var requester = proposedBy is null
+                ? project.ProjectManagerEmployeeId
+                : await db.Employees.Where(e => e.Email == $"{proposedBy}@{SampleEmailDomain}").Select(e => (int?)e.Id).FirstOrDefaultAsync(cancellationToken);
+            db.TaskDependencies.Add(new TaskDependency(project.Id, d.Id, pre.Id, proposedBy is null ? DependencyStatus.Approved : DependencyStatus.Proposed,
+                proposedBy is null ? "Sample dependency" : "Sample proposal: the dashboard needs the role checks", requester, now));
+            Activity(project, d.ModuleId, d.Id,
+                $"Sample dependency {(proposedBy is null ? "added" : "proposed")}: {code}-{d.TaskNumber} \"{d.Title}\" waits for {code}-{pre.TaskNumber} \"{pre.Title}\"");
+            project.TouchGraph();
+            count++;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Sample dependencies created: {Count}", count);
     }
 }

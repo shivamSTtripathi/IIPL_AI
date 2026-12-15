@@ -1,0 +1,165 @@
+@model IIPL.Application.Projects.MyWorkDto
+@using IIPL.Domain.Projects
+@using IIPL.Application.Projects
+@{
+    ViewData["Title"] = "My work";
+    ViewData["Subtitle"] = "Your projects, modules, tasks and daily work updates";
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+    string H(decimal h) => h.ToString("0.##", CultureInfo.InvariantCulture) + " h";
+    var returnUrl = Url.Action("Index", "MyWork");
+    var activeProjects = Model.Projects.Where(p => p.IsActive).ToList();
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+
+@if (!Model.HasEmployeeProfile)
+{
+    <div class="empty-state"><i data-lucide="user-x"></i><div>Your account is not linked to an employee profile, so there is no project work to show.</div></div>
+    return;
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="kpi"><div class="kpi-label"><i data-lucide="list-checks"></i>Open tasks</div><div class="kpi-value">@Model.OpenTasks.Count</div><div class="kpi-sub">@Model.RecentlyCompleted.Count recently completed</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi @(Model.OverdueCount > 0 ? "danger" : "")"><div class="kpi-label"><i data-lucide="alarm-clock"></i>Overdue</div><div class="kpi-value">@Model.OverdueCount</div><div class="kpi-sub">past their due date</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi warning"><div class="kpi-label"><i data-lucide="calendar-clock"></i>Due in 7 days</div><div class="kpi-value">@Model.UpcomingDeadlines.Count</div><div class="kpi-sub">upcoming deadlines</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi info"><div class="kpi-label"><i data-lucide="timer"></i>Hours logged</div><div class="kpi-value">@H(Model.HoursToday)</div><div class="kpi-sub">today · @H(Model.HoursThisWeek) this week (self-reported)</div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="square-check-big"></i> My tasks</h2><a class="btn btn-ghost btn-sm" asp-controller="Tasks" asp-action="Index" asp-route-mine="true">All my tasks</a></div>
+            @if (Model.OpenTasks.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="coffee"></i><div>No open tasks assigned to you.</div></div>
+            }
+            else
+            {
+                <div class="table-wrap"><table class="table table-hover align-middle">
+                    <thead><tr><th>Task</th><th>Status</th><th style="min-width:7rem">Progress</th><th>Due</th><th class="text-end">Quick action</th></tr></thead>
+                    <tbody>
+                    @foreach (var t in Model.OpenTasks)
+                    {
+                        <tr>
+                            <td><a class="proj-name fw-semibold" asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id"><span class="code">@t.Key</span> @t.Title</a><div class="small faint">@t.ProjectCode · @t.ModuleName</div></td>
+                            <td><partial name="_ProjectStatusPill" model="@t.Status.ToString()" />@if (t.IsOverdue) { <text> </text><partial name="_ProjectStatusPill" model="@("Overdue")" /> }</td>
+                            <td><div class="proj-progress"><div class="proj-progress-bar" style="width:@(t.ProgressPercent)%"></div></div><small class="faint">@t.ProgressPercent%</small></td>
+                            <td class="text-nowrap small">@D(t.DueDate)</td>
+                            <td class="text-end">
+                                @if (t.Status is ProjectTaskStatus.Backlog or ProjectTaskStatus.ToDo)
+                                {
+                                    <form asp-controller="Tasks" asp-action="Status" asp-route-id="@t.Id" method="post"><input type="hidden" name="status" value="InProgress" /><input type="hidden" name="returnUrl" value="@returnUrl" /><button class="btn btn-primary btn-sm" type="submit"><i data-lucide="play"></i> Start</button></form>
+                                }
+                                else if (t.Status == ProjectTaskStatus.InProgress)
+                                {
+                                    <form asp-controller="Tasks" asp-action="Status" asp-route-id="@t.Id" method="post"><input type="hidden" name="status" value="UnderReview" /><input type="hidden" name="returnUrl" value="@returnUrl" /><button class="btn btn-ghost btn-sm" type="submit">Submit for review</button></form>
+                                }
+                                else
+                                {
+                                    <a class="btn btn-ghost btn-sm" asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id">Open</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="notebook-pen"></i> Daily work update</h2><span class="faint small">Your own record of work done. It is not taken from, and does not change, attendance.</span></div>
+            @if (activeProjects.Count == 0)
+            {
+                <p class="muted mb-0">You are not assigned to an active project.</p>
+            }
+            else
+            {
+                <form id="work-update-form" asp-action="WorkUpdate" method="post" class="row g-2">
+                    <div class="col-md-3"><label class="form-label" for="wu-date">Date</label><input class="form-control" id="wu-date" type="date" name="workDate" value="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" max="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="@Model.Today.AddDays(-WorkUpdateService.MaxDaysBack).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required /></div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="wu-project">Project</label>
+                        <select class="form-select" id="wu-project" name="projectId" required>
+                            @foreach (var p in activeProjects) { <option value="@p.ProjectId">@p.Code · @p.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="wu-task">Task (optional)</label>
+                        <select class="form-select" id="wu-task" name="taskId">
+                            <option value="">General project work</option>
+                            @foreach (var t in Model.OpenTasks) { <option value="@t.Id" data-project="@t.ProjectId" data-progress="@t.ProgressPercent">@t.Key · @t.Title</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-2"><label class="form-label" for="wu-hours">Hours</label><input class="form-control" id="wu-hours" type="number" name="hoursSpent" min="0.25" max="24" step="0.25" required /></div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="wu-module">Module (if no task)</label>
+                        <select class="form-select" id="wu-module" name="moduleId">
+                            <option value="">—</option>
+                            @foreach (var m in Model.Modules) { <option value="@m.ModuleId" data-project="@m.ProjectId">@m.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-2"><label class="form-label" for="wu-progress">Task progress %</label><input class="form-control" id="wu-progress" type="number" name="progressAfter" min="0" max="100" step="5" /></div>
+                    <div class="col-md-6"><label class="form-label" for="wu-blockers">Blockers (optional)</label><input class="form-control" id="wu-blockers" name="blockers" maxlength="1000" placeholder="Anything stopping you?" /></div>
+                    <div class="col-12"><label class="form-label" for="wu-summary">What did you work on?</label><textarea class="form-control" id="wu-summary" name="summary" rows="2" maxlength="2000" required></textarea></div>
+                    <div class="col-12 d-flex justify-content-between align-items-center">
+                        <small class="faint">Up to 24 hours a day in total, for today or the last @WorkUpdateService.MaxDaysBack days.</small>
+                        <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Save work update</button>
+                    </div>
+                </form>
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="history"></i> Recent work updates</h2><a class="btn btn-ghost btn-sm" asp-action="History">Full history</a></div>
+            @if (Model.RecentUpdates.Count == 0)
+            {
+                <p class="muted mb-0">No work updates yet.</p>
+            }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm">
+                    <thead><tr><th>Date</th><th>Project · task</th><th class="text-end">Hours</th><th>Summary</th></tr></thead>
+                    <tbody>
+                    @foreach (var w in Model.RecentUpdates)
+                    {
+                        <tr><td class="text-nowrap small">@D(w.WorkDate)</td><td class="small">@w.ProjectCode@(w.TaskKey is null ? (w.ModuleName is null ? "" : " · " + w.ModuleName) : " · " + w.TaskKey)</td><td class="text-end">@H(w.HoursSpent)</td><td class="small">@w.Summary</td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="calendar-clock"></i> Upcoming deadlines</h2></div>
+            @if (Model.UpcomingDeadlines.Count == 0) { <p class="muted mb-0">Nothing due in the next 7 days.</p> }
+            @foreach (var t in Model.UpcomingDeadlines)
+            {
+                <div class="proj-deadline"><a asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id" class="small"><span class="code">@t.Key</span> @t.Title</a><span class="small text-nowrap">@D(t.DueDate)</span></div>
+            }
+        </div>
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="folder-kanban"></i> My projects</h2></div>
+            @if (Model.Projects.Count == 0) { <p class="muted mb-0">No current projects.</p> }
+            @foreach (var p in Model.Projects)
+            {
+                <div class="proj-deadline"><div><a asp-controller="Projects" asp-action="Details" asp-route-id="@p.ProjectId" class="fw-semibold">@p.Code</a> <span class="small">@p.Name</span><div class="small faint">@p.Role@(p.Responsibility is null ? "" : " · " + p.Responsibility)</div></div><partial name="_ProjectStatusPill" model="@p.Status.ToString()" /></div>
+            }
+        </div>
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="boxes"></i> My modules</h2></div>
+            @if (Model.Modules.Count == 0) { <p class="muted mb-0">No module assignments.</p> }
+            @foreach (var m in Model.Modules)
+            {
+                <div class="proj-deadline"><div><a asp-controller="ProjectModules" asp-action="Details" asp-route-projectId="@m.ProjectId" asp-route-id="@m.ModuleId">@m.Name</a> <span class="faint small">@m.ProjectCode</span>@if (m.IsModuleLead) { <span class="pill pill-accent no-dot">Lead</span> }<div class="small faint">@(m.Responsibility ?? "")</div></div><partial name="_ProjectStatusPill" model="@m.Status.ToString()" /></div>
+            }
+        </div>
+        @if (Model.PastProjects.Count > 0)
+        {
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="archive"></i> Previous projects</h2></div>
+                @foreach (var p in Model.PastProjects) { <div class="small mb-1"><strong>@p.Code</strong> @p.Name <span class="faint">· @p.Role · @D(p.AssignedOn) → @D(p.ReleasedOn)</span></div> }
+            </div>
+        }
+    </div>
+</div>
+@section Scripts { <script src="~/js/pages/projects.js" asp-append-version="true"></script> }

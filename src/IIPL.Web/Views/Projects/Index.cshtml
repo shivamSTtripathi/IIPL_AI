@@ -1,0 +1,79 @@
+@model IIPL.Shared.Paging.PagedResult<IIPL.Application.Projects.ProjectListItem>
+@using IIPL.Domain.Projects
+@{
+    var canCreate = await UserCtx.CanAsync(Permissions.Projects.Create);
+    var canSeeAll = await UserCtx.CanAsync(Permissions.Projects.ViewAllEmployeeTasks);
+    ViewData["Title"] = canSeeAll || canCreate ? "Project master" : "My projects";
+    ViewData["Subtitle"] = $"{Model.TotalCount} project(s) in your scope";
+    var lookups = (IIPL.Application.Projects.ProjectLookups)ViewBag.Lookups;
+    var status = (ProjectStatus?)ViewBag.Status;
+    var deptId = (int?)ViewBag.DepartmentId;
+    var archived = (bool)ViewBag.Archived;
+    var mine = (bool)ViewBag.Mine;
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label" for="search">Search</label><input class="form-control" id="search" name="search" value="@ViewBag.Search" placeholder="Project name or code" /></div>
+        <div class="col-md-2">
+            <label class="form-label" for="status">Status</label>
+            <select class="form-select" id="status" name="status"><option value="">All</option>
+                @foreach (var s in Enum.GetValues<ProjectStatus>()) { <option value="@s" selected="@(status == s)">@IIPL.Application.Projects.ProjectLabels.Of(s)</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="departmentId">Department</label>
+            <select class="form-select" id="departmentId" name="departmentId"><option value="">All</option>
+                @foreach (var d in lookups.Departments) { <option value="@d.Id" selected="@(deptId == d.Id)">@d.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-2 d-flex flex-column gap-1 pb-1">
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="mine" name="mine" value="true" checked="@mine" /><label class="form-check-label" for="mine">Only my projects</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="archived" name="archived" value="true" checked="@archived" /><label class="form-check-label" for="archived">Include archived</label></div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button class="btn btn-ghost flex-fill" type="submit"><i data-lucide="search"></i> Search</button>
+            @if (canCreate) { <a class="btn btn-primary flex-fill" asp-action="Create"><i data-lucide="folder-plus"></i> New project</a> }
+        </div>
+    </form>
+</div>
+<div class="panel">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="folder-kanban"></i><div>@(canCreate ? "No projects match your filters. Create the first one with New project." : "You are not assigned to any project yet.")</div></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table table-hover">
+                <thead><tr><th>Project</th><th>Manager</th><th>Department</th><th>Team</th><th>Priority</th><th>Status</th><th>Timeline</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.Items)
+                {
+                    <tr class="@(p.IsActive ? "" : "proj-inactive")">
+                        <td>
+                            <a class="proj-name" asp-action="Details" asp-route-id="@p.Id"><strong>@p.Name</strong></a>
+                            @if (p.IsSampleData) { <span class="sample-badge">Sample</span> }
+                            <small class="d-block faint code">@p.Code</small>
+                        </td>
+                        <td>@(p.ManagerName ?? "—")</td>
+                        <td>@(p.Department ?? "—")</td>
+                        <td><span class="proj-count"><i data-lucide="users"></i> @p.MemberCount</span></td>
+                        <td><partial name="_ProjectStatusPill" model="@p.Priority.ToString()" /></td>
+                        <td>
+                            <partial name="_ProjectStatusPill" model="@p.Status.ToString()" />
+                            @if (p.IsOverdue) { <partial name="_ProjectStatusPill" model="@("Overdue")" /> }
+                            @if (p.IsArchived) { <partial name="_ProjectStatusPill" model="@("Archived")" /> }
+                            else if (!p.IsActive) { <partial name="_ProjectStatusPill" model="@("Inactive")" /> }
+                        </td>
+                        <td class="text-nowrap small">@D(p.StartDate) → @D(p.ExpectedEndDate)</td>
+                        <td><a class="btn btn-ghost btn-sm" asp-action="Details" asp-route-id="@p.Id" title="Open"><i data-lucide="eye"></i></a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="@(new PagerModel(Model.Page, Model.TotalPages, Context.Request.Query))" />
+    }
+</div>

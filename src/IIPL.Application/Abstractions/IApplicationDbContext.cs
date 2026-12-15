@@ -3,6 +3,7 @@ using IIPL.Domain.Audit;
 using IIPL.Domain.Field;
 using IIPL.Domain.Organization;
 using IIPL.Domain.Privacy;
+using IIPL.Domain.Projects;
 using IIPL.Domain.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +28,18 @@ public interface IApplicationDbContext
     DbSet<FieldVisit> FieldVisits { get; }
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<LocationConsent> LocationConsents { get; }
+
+    // Phase 2: projects, modules, tasks, work updates and dependencies (schema "proj").
+    DbSet<Project> Projects { get; }
+    DbSet<ProjectMember> ProjectMembers { get; }
+    DbSet<ProjectModule> ProjectModules { get; }
+    DbSet<ModuleMember> ModuleMembers { get; }
+    DbSet<ProjectTask> ProjectTasks { get; }
+    DbSet<TaskAssignment> TaskAssignments { get; }
+    DbSet<ModuleDependency> ModuleDependencies { get; }
+    DbSet<TaskDependency> TaskDependencies { get; }
+    DbSet<EmployeeWorkUpdate> EmployeeWorkUpdates { get; }
+    DbSet<ProjectActivity> ProjectActivities { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

@@ -1,0 +1,42 @@
+@model IReadOnlyList<IIPL.Application.ProjectMonitoring.ProjectMonitorRow>
+@{
+    ViewData["Title"] = "Project monitoring";
+    ViewData["Subtitle"] = "Progress, team and task health of every project you can see";
+    var closed = (bool)ViewBag.Closed;
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-end mb-3">
+    <form method="get" class="form-check"><input class="form-check-input" type="checkbox" name="closed" value="true" id="m-closed" checked="@closed" data-autosubmit-check /><label class="form-check-label" for="m-closed">Include completed, cancelled and archived</label></form>
+</div>
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="activity"></i> Projects</h2><span class="faint small">@Model.Count project(s) · progress weighted by estimated task hours</span></div>
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="folder-kanban"></i><div>No projects to monitor.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Project</th><th>Manager</th><th class="text-center">Team</th><th class="text-center">Modules</th><th class="text-center">Tasks done</th><th class="text-center">Open</th><th class="text-center">Blocked</th><th class="text-center">Overdue</th><th style="min-width:8rem">Progress</th><th>Expected end</th></tr></thead>
+            <tbody>
+            @foreach (var p in Model)
+            {
+                <tr>
+                    <td><a class="proj-name fw-semibold" asp-action="Details" asp-route-id="@p.ProjectId"><span class="code">@p.Code</span> @p.Name</a><div class="mt-1"><partial name="_ProjectStatusPill" model="@p.Status.ToString()" /></div></td>
+                    <td class="small">@(p.Manager ?? "—")</td>
+                    <td class="text-center">@p.Employees</td>
+                    <td class="text-center">@p.Modules</td>
+                    <td class="text-center">@p.Tasks.Completed/@(p.Tasks.Total - p.Tasks.Cancelled)</td>
+                    <td class="text-center">@p.Tasks.Open</td>
+                    <td class="text-center @(p.Tasks.Blocked > 0 ? "text-danger fw-semibold" : "")">@p.Tasks.Blocked</td>
+                    <td class="text-center @(p.Tasks.Overdue > 0 ? "text-danger fw-semibold" : "")">@p.Tasks.Overdue</td>
+                    <td><partial name="_ProgressCell" model="@p.Progress" /></td>
+                    <td class="small text-nowrap @(p.IsOverdue ? "text-danger" : "")">@D(p.ExpectedEndDate)</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+@section Scripts { <script src="~/js/pages/projects.js" asp-append-version="true"></script> }

@@ -1,0 +1,26 @@
+@model string
+@* Phase 2: status and priority pills for projects, modules and tasks. *@
+@{
+    var (label, css) = Model switch
+    {
+        "Planning" => ("Planning", "pill-info"),
+        "NotStarted" => ("Not started", "pill-muted"),
+        "InProgress" => ("In progress", "pill-accent"),
+        "OnHold" => ("On hold", "pill-warning"),
+        "Blocked" => ("Blocked", "pill-danger"),
+        "Completed" => ("Completed", "pill-success"),
+        "Cancelled" => ("Cancelled", "pill-muted"),
+        "Backlog" => ("Backlog", "pill-muted"),
+        "ToDo" => ("To do", "pill-info"),
+        "UnderReview" => ("Under review", "pill-warning"),
+        "Low" => ("Low", "pill-muted"),
+        "Medium" => ("Medium", "pill-info"),
+        "High" => ("High", "pill-warning"),
+        "Critical" => ("Critical", "pill-danger"),
+        "Archived" => ("Archived", "pill-muted"),
+        "Inactive" => ("Inactive", "pill-muted"),
+        "Overdue" => ("Overdue", "pill-danger"),
+        _ => (Model, "pill-muted"),
+    };
+}
+<span class="pill @css">@label</span>

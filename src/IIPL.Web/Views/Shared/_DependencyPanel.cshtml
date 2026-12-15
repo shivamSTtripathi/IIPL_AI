@@ -1,0 +1,64 @@
+@using IIPL.Application.Dependencies
+@using IIPL.Domain.Projects
+@model ItemDependenciesDto
+@* Phase 2 Step 7: prerequisites and dependents of one module or task, with add / propose / approve / remove forms. *@
+@{
+    var projectId = (int)ViewData["ProjectId"]!;
+    var returnUrl = (string)ViewData["ReturnUrl"]!;
+    var noun = Model.Kind == DependencyKind.Module ? "module" : "task";
+    string Pill(DependencyStatus s) => s switch { DependencyStatus.Approved => "pill-success", DependencyStatus.Proposed => "pill-warning", _ => "pill-muted" };
+}
+<div class="panel mb-4" id="dependencies">
+    <div class="panel-head">
+        <h2><i data-lucide="git-branch"></i> Dependencies</h2>
+        @if (Model.CanManage || (bool)(ViewData["CanViewAll"] ?? false)) { <a class="small" asp-controller="Dependencies" asp-action="Index" asp-route-projectId="@projectId">All project dependencies</a> }
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <h3 class="h6">Waits for</h3>
+            @if (Model.Prerequisites.Count == 0) { <p class="muted small mb-0">Nothing — this @noun can start any time.</p> }
+            @foreach (var d in Model.Prerequisites)
+            {
+                <div class="proj-deadline">
+                    <div class="small">
+                        @if (d.Kind != Model.Kind) { <span class="faint">module </span> }<strong>@d.PrerequisiteLabel</strong>
+                        <span class="pill @Pill(d.Status) no-dot">@d.Status</span>
+                        @if (d.IsBlocking) { <span class="pill pill-danger no-dot">Blocking</span> } else if (d.PrerequisiteDone) { <span class="faint">done</span> } else { <span class="faint">@d.PrerequisiteStatus</span> }
+                        @if (d.Note is not null) { <div class="faint">@d.Note</div> }
+                        @if (d.Status == DependencyStatus.Proposed && d.RequestedBy is not null) { <div class="faint">Proposed by @d.RequestedBy</div> }
+                    </div>
+                    @if (d.Kind == Model.Kind) { <partial name="_DependencyActions" model="d" view-data="ViewData" /> }
+                </div>
+            }
+        </div>
+        <div class="col-lg-6">
+            <h3 class="h6">Needed by</h3>
+            @if (Model.Dependents.Count == 0) { <p class="muted small mb-0">No @(noun)s wait for this one.</p> }
+            @foreach (var d in Model.Dependents)
+            {
+                <div class="proj-deadline">
+                    <div class="small"><strong>@d.DependentLabel</strong> <span class="pill @Pill(d.Status) no-dot">@d.Status</span> <span class="faint">@d.DependentStatus</span></div>
+                    <partial name="_DependencyActions" model="d" view-data="ViewData" />
+                </div>
+            }
+        </div>
+    </div>
+    @if ((Model.CanManage || Model.CanPropose) && Model.Candidates.Count > 0)
+    {
+        <form asp-controller="Dependencies" asp-action="Add" asp-route-projectId="@projectId" method="post" class="row g-2 align-items-end mt-3 pt-3 border-top">
+            <input type="hidden" name="kind" value="@Model.Kind" />
+            <input type="hidden" name="dependentId" value="@Model.ItemId" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <div class="col-md-5">
+                <label class="form-label" for="dep-prereq">This @noun waits for</label>
+                <select class="form-select" id="dep-prereq" name="prerequisiteId" required>
+                    <option value="">Select a @noun…</option>
+                    @foreach (var c in Model.Candidates) { <option value="@c.Id">@c.Label</option> }
+                </select>
+            </div>
+            <div class="col-md-5"><label class="form-label" for="dep-note">Note (optional)</label><input class="form-control" id="dep-note" name="note" maxlength="300" placeholder="Why it must wait" /></div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">@(Model.CanManage ? "Add" : "Propose")</button></div>
+            @if (!Model.CanManage) { <div class="col-12 faint small">Your proposal is checked for circular dependencies and waits for the project manager's approval.</div> }
+        </form>
+    }
+</div>

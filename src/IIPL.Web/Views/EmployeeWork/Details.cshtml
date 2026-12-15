@@ -1,0 +1,128 @@
+@model IIPL.Application.ProjectMonitoring.EmployeeMonitorDto
+@{
+    var e = Model.Employee;
+    ViewData["Title"] = e.Name;
+    ViewData["Subtitle"] = $"{e.Code} · {e.Designation} · {e.Department} · Reports to {e.ReportingManager ?? "—"}";
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+    string H(decimal h) => h.ToString("0.##", CultureInfo.InvariantCulture) + " h";
+    var t = Model.Tasks;
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap">
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="pill @(e.Status is IIPL.Domain.Organization.EmploymentStatus.Active ? "pill-success" : "pill-muted")">@e.Status</span>
+        <span class="faint small">@e.Email · joined @D(e.DateOfJoining)</span>
+    </div>
+    <a class="btn btn-ghost" asp-action="Index"><i data-lucide="arrow-left"></i> All employees</a>
+</div>
+@if (Model.NeedsReassignment)
+{
+    <div class="alert alert-danger"><i data-lucide="user-x"></i><div>This employee is <strong>@e.Status</strong> but still holds project, module or task assignments. Reassign their work.</div></div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2"><div class="kpi"><div class="kpi-label"><i data-lucide="folder-kanban"></i>Projects</div><div class="kpi-value">@Model.CurrentProjects.Count</div><div class="kpi-sub">@Model.Modules.Count modules</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi"><div class="kpi-label"><i data-lucide="list-checks"></i>Open tasks</div><div class="kpi-value">@t.Open</div><div class="kpi-sub">@t.InProgress in progress · @t.Pending pending</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi success"><div class="kpi-label"><i data-lucide="check-check"></i>Completed</div><div class="kpi-value">@t.Completed</div><div class="kpi-sub">current assignments</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi @(t.Overdue + t.Blocked > 0 ? "danger" : "")"><div class="kpi-label"><i data-lucide="triangle-alert"></i>Attention</div><div class="kpi-value">@(t.Overdue + t.Blocked)</div><div class="kpi-sub">@t.Overdue overdue · @t.Blocked blocked</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi warning"><div class="kpi-label"><i data-lucide="hourglass"></i>Pending workload</div><div class="kpi-value">@H(Model.Workload.RemainingHours)</div><div class="kpi-sub">of @H(Model.Workload.EstimatedHours) estimated@(Model.Workload.OpenTasksWithoutEstimate > 0 ? $" · {Model.Workload.OpenTasksWithoutEstimate} without estimate" : "")</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi info"><div class="kpi-label"><i data-lucide="timer"></i>Hours logged</div><div class="kpi-value">@H(Model.HoursLast7Days)</div><div class="kpi-sub">7 days · @H(Model.HoursLast30Days) in 30 · self-reported</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-7">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="folder-kanban"></i> Current projects</h2></div>
+            @if (Model.CurrentProjects.Count == 0) { <p class="muted mb-0">Not assigned to any project.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm align-middle">
+                    <thead><tr><th>Project</th><th>Role &amp; responsibility</th><th>Since</th><th>Status</th><th style="min-width:7rem">Project progress</th></tr></thead>
+                    <tbody>
+                    @foreach (var p in Model.CurrentProjects)
+                    {
+                        <tr><td><a asp-controller="Projects" asp-action="Details" asp-route-id="@p.ProjectId"><span class="code">@p.Code</span> @p.Name</a></td>
+                            <td class="small">@p.Role<span class="muted">@(p.Responsibility is null ? "" : " · " + p.Responsibility)</span></td>
+                            <td class="small text-nowrap">@D(p.AssignedOn)</td><td><partial name="_ProjectStatusPill" model="@p.ProjectStatus.ToString()" /></td>
+                            <td><partial name="_ProgressCell" model="@p.ProjectProgress" /></td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+            <h3 class="h6 mt-4">Previous projects</h3>
+            @if (Model.PastProjects.Count == 0) { <p class="muted mb-0 small">None.</p> }
+            @foreach (var p in Model.PastProjects)
+            {
+                <div class="small mb-1"><strong>@p.Code</strong> @p.Name <span class="faint">· @p.Role · @D(p.AssignedOn) → @D(p.ReleasedOn)@(p.ReleaseReason is null ? "" : " · " + p.ReleaseReason)</span></div>
+            }
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="boxes"></i> Modules</h2></div>
+            @if (Model.Modules.Count == 0) { <p class="muted mb-0">No module assignments.</p> }
+            @foreach (var m in Model.Modules)
+            {
+                <div class="proj-deadline">
+                    <div><a asp-controller="ProjectModules" asp-action="Details" asp-route-projectId="@m.ProjectId" asp-route-id="@m.ModuleId">@m.Name</a> <span class="faint small">@m.ProjectCode</span>
+                        @if (m.IsModuleLead) { <span class="pill pill-accent no-dot">Lead</span> }@if (m.IsCritical) { <span class="pill pill-danger no-dot">Critical</span> }
+                        <div class="small faint">@(m.Responsibility ?? "—") · @m.MyOpenTasks open task(s) · due @D(m.DueDate)</div></div>
+                    <div style="min-width:6rem"><partial name="_ProgressCell" model="@m.ModuleProgress" /></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="panel mb-4">
+    <div class="panel-head"><h2><i data-lucide="git-branch"></i> Work others depend on</h2><span class="faint small">Criticality score @Model.CriticalityScore · approved dependencies only</span></div>
+    @if (Model.DependentWork.Count == 0) { <p class="muted mb-0">No other module or task waits for this employee's open work.</p> }
+    else
+    {
+        <div class="table-wrap"><table class="table table-sm align-middle">
+            <thead><tr><th>Open work</th><th>Status</th><th class="text-center">Items waiting</th><th>Colleagues waiting</th></tr></thead>
+            <tbody>
+            @foreach (var d in Model.DependentWork)
+            {
+                <tr><td class="small"><a asp-controller="Dependencies" asp-action="Index" asp-route-projectId="@d.ProjectId"><span class="code">@d.ProjectCode</span></a> @d.Label</td>
+                    <td class="small">@d.Status@if (d.IsBlocked) { <span class="pill pill-danger no-dot">Blocked</span> }@if (d.IsOverdue) { <span class="pill pill-danger no-dot">Overdue</span> }</td>
+                    <td class="text-center">@d.WaitingItems</td><td class="small muted">@(d.WaitingEmployees.Count == 0 ? "—" : string.Join(", ", d.WaitingEmployees))</td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<div class="panel mb-4">
+    <div class="panel-head"><h2><i data-lucide="square-check-big"></i> Current tasks</h2><span class="faint small">Pending, in progress, blocked and overdue</span></div>
+    @if (Model.OpenTasks.Count == 0) { <p class="muted mb-0">No open tasks.</p> }
+    else { <partial name="_TaskTable" model="@Model.OpenTasks" /> }
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="check-check"></i> Completed tasks</h2></div>
+            @if (Model.CompletedTasks.Count == 0) { <p class="muted mb-0">No completed tasks yet.</p> }
+            @foreach (var x in Model.CompletedTasks) { <div class="proj-deadline"><a class="small" asp-controller="Tasks" asp-action="Details" asp-route-id="@x.Id"><span class="code">@x.Key</span> @x.Title</a><span class="small faint">@x.ProjectCode · @x.ModuleName</span></div> }
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="notebook-pen"></i> Daily work updates</h2><span class="faint small">@H(Model.HoursTotal) logged in total</span></div>
+            @if (Model.WorkUpdates.Count == 0) { <p class="muted mb-0">No work updates.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm">
+                    <thead><tr><th>Date</th><th>Work</th><th class="text-end">Hours</th></tr></thead>
+                    <tbody>
+                    @foreach (var w in Model.WorkUpdates)
+                    {
+                        <tr><td class="small text-nowrap">@D(w.WorkDate)</td><td class="small"><span class="faint">@w.ProjectCode@(w.TaskKey is null ? "" : " · " + w.TaskKey)</span> @w.Summary@if (!string.IsNullOrWhiteSpace(w.Blockers)) { <div class="text-danger">Blocker: @w.Blockers</div> }</td><td class="text-end small">@H(w.HoursSpent)</td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+    </div>
+</div>

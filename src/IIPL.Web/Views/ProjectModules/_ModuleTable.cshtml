@@ -1,0 +1,37 @@
+@model (int ProjectId, IReadOnlyList<IIPL.Application.Projects.ModuleListItem> Modules)
+@* Phase 2: module list shared by the project page and the modules page. Progress is shown only when the module has tasks. *@
+@{
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+}
+<div class="table-wrap"><table class="table table-hover align-middle">
+    <thead><tr><th>Module</th><th>Status</th><th>Lead</th><th class="text-center">Team</th><th>Due</th><th style="min-width:9rem">Progress</th></tr></thead>
+    <tbody>
+    @foreach (var m in Model.Modules)
+    {
+        <tr>
+            <td>
+                <a class="proj-name fw-semibold" asp-controller="ProjectModules" asp-action="Details" asp-route-projectId="@Model.ProjectId" asp-route-id="@m.Id">@m.Name</a>
+                <div class="d-flex gap-1 mt-1 flex-wrap">
+                    <partial name="_ProjectStatusPill" model="@m.Priority.ToString()" />
+                    @if (m.IsCritical) { <span class="pill pill-danger no-dot" title="Marked critical by an authorized user">Critical module</span> }
+                </div>
+            </td>
+            <td><partial name="_ProjectStatusPill" model="@m.Status.ToString()" />@if (m.IsOverdue) { <text> </text><partial name="_ProjectStatusPill" model="@("Overdue")" /> }</td>
+            <td class="small">@(m.Leads.Count == 0 ? "—" : string.Join(", ", m.Leads))</td>
+            <td class="text-center"><span class="proj-count"><i data-lucide="users"></i>@m.MemberCount</span></td>
+            <td class="text-nowrap small">@D(m.DueDate)</td>
+            <td>
+                @if (m.Tasks.ProgressPercent is { } pct)
+                {
+                    <div class="proj-progress" title="Weighted by estimated hours"><div class="proj-progress-bar" style="width:@(pct)%"></div></div>
+                    <small class="faint">@pct% · @m.Tasks.Completed/@m.Tasks.Total tasks</small>
+                }
+                else
+                {
+                    <small class="faint">No tasks yet</small>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table></div>

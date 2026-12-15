@@ -1,0 +1,146 @@
+@model IIPL.Application.ProjectMonitoring.ProjectMonitorDto
+@{
+    ViewData["Title"] = $"{Model.Code} · monitoring";
+    ViewData["Subtitle"] = $"{Model.Name} · Manager: {Model.Manager ?? "not assigned"}{(Model.Department is null ? "" : " · " + Model.Department)}";
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+    string H(decimal h) => h.ToString("0.##", CultureInfo.InvariantCulture) + " h";
+    var t = Model.Tasks;
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap">
+    <div class="d-flex gap-2 flex-wrap">
+        <partial name="_ProjectStatusPill" model="@Model.Status.ToString()" />
+        <partial name="_ProjectStatusPill" model="@Model.Priority.ToString()" />
+        @if (Model.IsOverdue) { <partial name="_ProjectStatusPill" model="@("Overdue")" /> }
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-ghost" asp-action="Index"><i data-lucide="arrow-left"></i> All projects</a>
+        <a class="btn btn-ghost" asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId"><i data-lucide="folder-kanban"></i> Project page</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2"><div class="kpi info"><div class="kpi-label"><i data-lucide="gauge"></i>Progress</div><div class="kpi-value">@(Model.Progress is { } pr ? pr + "%" : "—")</div><div class="kpi-sub">overall</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi"><div class="kpi-label"><i data-lucide="users"></i>Team</div><div class="kpi-value">@Model.Employees.Count</div><div class="kpi-sub">@Model.Modules.Count modules</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi success"><div class="kpi-label"><i data-lucide="check-check"></i>Completed</div><div class="kpi-value">@t.Completed/@(t.Total - t.Cancelled)</div><div class="kpi-sub">@t.InProgress in progress · @t.Pending pending</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi @(t.Blocked > 0 ? "danger" : "")"><div class="kpi-label"><i data-lucide="octagon-alert"></i>Blocked</div><div class="kpi-value">@t.Blocked</div><div class="kpi-sub">tasks</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi @(t.Overdue > 0 ? "danger" : "")"><div class="kpi-label"><i data-lucide="alarm-clock"></i>Overdue</div><div class="kpi-value">@t.Overdue</div><div class="kpi-sub">tasks</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi"><div class="kpi-label"><i data-lucide="timer"></i>Remaining</div><div class="kpi-value">@H(Model.Workload.RemainingHours)</div><div class="kpi-sub">estimated · @H(Model.HoursRecorded) self-reported</div></div></div>
+</div>
+
+<div class="panel mb-4">
+    <div class="panel-head"><h2><i data-lucide="users"></i> Employee progress</h2><span class="faint small">Progress of each person's assigned tasks</span></div>
+    @if (Model.Employees.Count == 0) { <p class="muted mb-0">No employees assigned.</p> }
+    else
+    {
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Employee</th><th>Role &amp; responsibility</th><th>Modules</th><th class="text-center">Done</th><th class="text-center">Open</th><th class="text-center">Overdue</th><th style="min-width:7rem">Progress</th><th class="text-end">Remaining</th><th class="text-end">Hours logged</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model.Employees)
+            {
+                <tr>
+                    <td><a asp-controller="EmployeeWork" asp-action="Details" asp-route-id="@e.EmployeeId" class="fw-semibold">@e.Name</a> <small class="faint">@e.Code</small>
+                        @if (e.Status is IIPL.Domain.Organization.EmploymentStatus.Exited or IIPL.Domain.Organization.EmploymentStatus.Suspended) { <span class="pill pill-danger">Needs reassignment</span> }</td>
+                    <td class="small">@e.Role<span class="muted">@(e.Responsibility is null ? "" : " · " + e.Responsibility)</span></td>
+                    <td class="small">@(e.Modules.Count == 0 ? "—" : string.Join(", ", e.Modules))</td>
+                    <td class="text-center">@e.Tasks.Completed</td>
+                    <td class="text-center">@e.Tasks.Open</td>
+                    <td class="text-center @(e.Tasks.Overdue > 0 ? "text-danger fw-semibold" : "")">@e.Tasks.Overdue</td>
+                    <td><partial name="_ProgressCell" model="@e.Progress" /></td>
+                    <td class="text-end small">@H(e.RemainingHours)</td>
+                    <td class="text-end small">@H(e.HoursRecorded)</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="boxes"></i> Module progress</h2></div>
+            @if (Model.Modules.Count == 0) { <p class="muted mb-0">No modules.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm align-middle">
+                    <thead><tr><th>Module</th><th>Status</th><th class="text-center">Team</th><th class="text-center">Tasks</th><th style="min-width:7rem">Progress</th><th>Due</th></tr></thead>
+                    <tbody>
+                    @foreach (var m in Model.Modules)
+                    {
+                        <tr>
+                            <td><a asp-controller="ProjectModules" asp-action="Details" asp-route-projectId="@Model.ProjectId" asp-route-id="@m.ModuleId">@m.Name</a>@if (m.IsCritical) { <span class="pill pill-danger no-dot">Critical</span> }</td>
+                            <td><partial name="_ProjectStatusPill" model="@m.Status.ToString()" /></td>
+                            <td class="text-center">@m.Members</td>
+                            <td class="text-center small">@m.Tasks.Completed/@(m.Tasks.Total - m.Tasks.Cancelled)@if (m.Tasks.Overdue > 0) { <span class="text-danger"> · @m.Tasks.Overdue late</span> }</td>
+                            <td><partial name="_ProgressCell" model="@m.Progress" /></td>
+                            <td class="small text-nowrap @(m.IsOverdue ? "text-danger" : "")">@D(m.DueDate)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="network"></i> Module assignments</h2></div>
+            @if (Model.ModuleAssignments.Count == 0) { <p class="muted mb-0">No module assignments.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm">
+                    <thead><tr><th>Employee</th><th>Module</th><th>Responsibility</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach (var a in Model.ModuleAssignments)
+                    {
+                        <tr><td class="small">@a.EmployeeName@if (a.IsModuleLead) { <span class="faint"> · lead</span> }</td><td class="small">@a.ModuleName</td><td class="small muted">@(a.Responsibility ?? "—")</td><td><partial name="_ProjectStatusPill" model="@a.ModuleStatus.ToString()" /></td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="traffic-cone"></i> Bottlenecks</h2><a class="small" asp-controller="Dependencies" asp-action="Index" asp-route-projectId="@Model.ProjectId">@Model.ApprovedDependencies approved dependencies</a></div>
+            @if (Model.Bottlenecks.Count == 0) { <p class="muted mb-0">No blocked or overdue item holds up other work.</p> }
+            @foreach (var b in Model.Bottlenecks)
+            {
+                <div class="mb-2 small"><strong>@b.Label</strong> <span class="pill pill-danger no-dot">@b.Reason</span><div class="faint">@(b.Owners.Count == 0 ? "nobody assigned" : string.Join(", ", b.Owners)) · @string.Join(" → ", b.Chain.Take(5))@(b.Chain.Count > 5 ? " …" : "")</div></div>
+            }
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head"><h2><i data-lucide="user-round-cog"></i> Critical employees &amp; single-owner modules</h2></div>
+            @if (Model.CriticalEmployees.Count == 0 && Model.SingleOwnerModules.Count == 0) { <p class="muted mb-0">Nothing to flag.</p> }
+            @foreach (var c in Model.CriticalEmployees.Take(6))
+            {
+                <div class="small mb-1"><a asp-controller="EmployeeWork" asp-action="Details" asp-route-id="@c.EmployeeId">@c.Name</a> <span class="pill pill-warning no-dot">score @c.Score</span> <span class="faint">@string.Join("; ", c.Reasons)</span></div>
+            }
+            @foreach (var m in Model.SingleOwnerModules)
+            {
+                <div class="small mb-1"><strong>@m.Module</strong> <span class="faint">depends only on @m.Employee</span>@if (m.IsCritical) { <span class="pill pill-danger no-dot">Critical</span> }</div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-4"><div class="panel h-100"><div class="panel-head"><h2><i data-lucide="alarm-clock"></i> Overdue tasks</h2></div>
+        @if (Model.OverdueTasks.Count == 0) { <p class="muted mb-0">Nothing overdue.</p> }
+        @foreach (var x in Model.OverdueTasks) { <div class="proj-deadline"><a class="small" asp-controller="Tasks" asp-action="Details" asp-route-id="@x.Id"><span class="code">@x.Key</span> @x.Title<div class="faint">@(x.Assignees.Count == 0 ? "Unassigned" : string.Join(", ", x.Assignees))</div></a><span class="small text-danger text-nowrap">@D(x.DueDate)</span></div> }
+    </div></div>
+    <div class="col-xl-4"><div class="panel h-100"><div class="panel-head"><h2><i data-lucide="octagon-alert"></i> Blocked tasks</h2></div>
+        @if (Model.BlockedTasks.Count == 0) { <p class="muted mb-0">Nothing blocked.</p> }
+        @foreach (var x in Model.BlockedTasks) { <div class="proj-deadline"><a class="small" asp-controller="Tasks" asp-action="Details" asp-route-id="@x.Id"><span class="code">@x.Key</span> @x.Title<div class="text-danger">@x.BlockedReason</div></a></div> }
+    </div></div>
+    <div class="col-xl-4"><div class="panel h-100"><div class="panel-head"><h2><i data-lucide="calendar-clock"></i> Due in 14 days</h2></div>
+        @if (Model.UpcomingDeadlines.Count == 0) { <p class="muted mb-0">No upcoming deadlines.</p> }
+        @foreach (var x in Model.UpcomingDeadlines) { <div class="proj-deadline"><a class="small" asp-controller="Tasks" asp-action="Details" asp-route-id="@x.Id"><span class="code">@x.Key</span> @x.Title</a><span class="small text-nowrap">@D(x.DueDate)</span></div> }
+        <div class="faint small mt-2">Project expected end: @D(Model.ExpectedEndDate) · start @D(Model.StartDate)</div>
+    </div></div>
+</div>

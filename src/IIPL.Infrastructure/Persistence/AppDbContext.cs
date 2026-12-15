@@ -6,6 +6,7 @@ using IIPL.Domain.Common;
 using IIPL.Domain.Field;
 using IIPL.Domain.Organization;
 using IIPL.Domain.Privacy;
+using IIPL.Domain.Projects;
 using IIPL.Domain.Scheduling;
 using IIPL.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -33,6 +34,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    // Phase 2: projects, modules, tasks, work updates and dependencies (schema "proj").
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
+    public DbSet<ProjectModule> ProjectModules => Set<ProjectModule>();
+    public DbSet<ModuleMember> ModuleMembers => Set<ModuleMember>();
+    public DbSet<ProjectTask> ProjectTasks => Set<ProjectTask>();
+    public DbSet<TaskAssignment> TaskAssignments => Set<TaskAssignment>();
+    public DbSet<ModuleDependency> ModuleDependencies => Set<ModuleDependency>();
+    public DbSet<TaskDependency> TaskDependencies => Set<TaskDependency>();
+    public DbSet<EmployeeWorkUpdate> EmployeeWorkUpdates => Set<EmployeeWorkUpdate>();
+    public DbSet<ProjectActivity> ProjectActivities => Set<ProjectActivity>();
 
     public async Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken = default)
     {
@@ -139,4 +152,5 @@ public static class Schemas
     public const string Attendance = "att";
     public const string Field = "field";
     public const string Audit = "audit";
+    public const string Projects = "proj";
 }

@@ -1,0 +1,31 @@
+@model IReadOnlyList<IIPL.Application.Dependencies.DependencyOverviewItem>
+@{
+    ViewData["Title"] = "Dependencies";
+    ViewData["Subtitle"] = "Module and task dependencies of the projects you can see. Dependencies are only ever created by people, never inferred.";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="git-branch"></i> Projects</h2><span class="faint small">Open a project to manage and analyse its dependencies · <a asp-controller="DependencyGraph" asp-action="Index">Open the dependency graph</a></span></div>
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="git-branch"></i><div>No projects to show.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Project</th><th>Status</th><th class="text-center">Approved</th><th class="text-center">Waiting for approval</th><th class="text-center">Currently blocking</th></tr></thead>
+            <tbody>
+            @foreach (var p in Model)
+            {
+                <tr>
+                    <td><a class="proj-name fw-semibold" asp-action="Index" asp-route-projectId="@p.ProjectId"><span class="code">@p.Code</span> @p.Name</a></td>
+                    <td><partial name="_ProjectStatusPill" model="@p.Status.ToString()" /></td>
+                    <td class="text-center">@p.Approved</td>
+                    <td class="text-center @(p.Proposed > 0 ? "text-warning fw-semibold" : "")">@p.Proposed</td>
+                    <td class="text-center @(p.Blocking > 0 ? "text-danger fw-semibold" : "")">@p.Blocking</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

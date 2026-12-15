@@ -1,0 +1,26 @@
+@model IIPL.Application.Projects.ProjectModulesDto
+@{
+    ViewData["Title"] = $"{Model.ProjectName} — modules";
+    ViewData["Subtitle"] = $"{Model.ProjectCode} · {Model.Modules.Count} module(s)";
+    var canManage = Model.Access.CanManageModules && !Model.ProjectIsArchived;
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap">
+    <a class="btn btn-ghost" asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId"><i data-lucide="arrow-left"></i> Back to project</a>
+    @if (canManage)
+    {
+        <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@Model.ProjectId"><i data-lucide="plus"></i> New module</a>
+    }
+</div>
+@if (Model.ProjectIsArchived) { <div class="alert alert-info"><i data-lucide="archive"></i><div>This project is archived and read-only.</div></div> }
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="boxes"></i> Modules</h2><span class="faint small">Progress appears once tasks are added to a module</span></div>
+    @if (Model.Modules.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="boxes"></i><div>No modules yet.@(canManage ? " Create the first module to split the project into parts." : "")</div></div>
+    }
+    else
+    {
+        <partial name="_ModuleTable" model="@((Model.ProjectId, Model.Modules))" />
+    }
+</div>

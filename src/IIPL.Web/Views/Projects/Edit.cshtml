@@ -1,0 +1,72 @@
+@model ProjectFormModel
+@using IIPL.Domain.Projects
+@{
+    ViewData["Title"] = Model.IsNew ? "New project" : $"Edit {Model.Name}";
+    ViewData["Subtitle"] = Model.IsNew ? "Create a project; it becomes available for employee assignment immediately" : Model.Code;
+    var l = (IIPL.Application.Projects.ProjectLookups)ViewBag.Lookups;
+    var canChangeManager = (bool)(ViewBag.CanChangeManager ?? false);
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<form method="post" asp-action="@(Model.IsNew ? "Create" : "Edit")" asp-route-id="@(Model.IsNew ? null : Model.Id)">
+    <input type="hidden" asp-for="RowVersion" />
+    <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="folder-kanban"></i> Project</h2></div>
+                <div class="row g-3">
+                    <div class="col-sm-4"><label asp-for="Code" class="form-label">Code</label><input asp-for="Code" class="form-control text-uppercase" maxlength="20" placeholder="e.g. DMS" /></div>
+                    <div class="col-sm-8"><label asp-for="Name" class="form-label">Project name</label><input asp-for="Name" class="form-control" maxlength="150" /></div>
+                    <div class="col-12"><label asp-for="Description" class="form-label">Description</label><textarea asp-for="Description" class="form-control" rows="3" maxlength="2000"></textarea></div>
+                    <div class="col-12"><label asp-for="Objectives" class="form-label">Objectives</label><textarea asp-for="Objectives" class="form-control" rows="3" maxlength="2000"></textarea></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="sliders-horizontal"></i> Planning</h2></div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label asp-for="Status" class="form-label">Status</label>
+                        <select asp-for="Status" class="form-select">
+                            @foreach (var s in Enum.GetValues<ProjectStatus>()) { <option value="@s">@IIPL.Application.Projects.ProjectLabels.Of(s)</option> }
+                        </select>
+                    </div>
+                    <div class="col-sm-6">
+                        <label asp-for="Priority" class="form-label">Priority</label>
+                        <select asp-for="Priority" class="form-select" asp-items="Html.GetEnumSelectList<ProjectPriority>()"></select>
+                    </div>
+                    <div class="col-sm-6"><label asp-for="StartDate" class="form-label">Start date</label><input asp-for="StartDate" class="form-control" type="date" /></div>
+                    <div class="col-sm-6"><label asp-for="ExpectedEndDate" class="form-label">Expected completion</label><input asp-for="ExpectedEndDate" class="form-control" type="date" /></div>
+                    <div class="col-12">
+                        <label asp-for="DepartmentId" class="form-label">Owning department</label>
+                        <select asp-for="DepartmentId" class="form-select" asp-items="@(new SelectList(l.Departments, "Id", "Name"))"><option value="">— None —</option></select>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="ProjectManagerEmployeeId" class="form-label">Project manager</label>
+                        @if (canChangeManager)
+                        {
+                            <input class="form-control form-control-sm mb-1" type="search" placeholder="Filter employees…" data-filter-select="#ProjectManagerEmployeeId" aria-label="Filter employees" />
+                            <select asp-for="ProjectManagerEmployeeId" class="form-select">
+                                <option value="">— Not assigned —</option>
+                                @foreach (var e in l.Employees) { <option value="@e.Id">@e.Name (@e.Code) · @e.Designation</option> }
+                            </select>
+                            <div class="form-text">The project manager can edit this project and manage its team.</div>
+                        }
+                        else
+                        {
+                            <input type="hidden" asp-for="ProjectManagerEmployeeId" />
+                            <div class="form-control-plaintext">@(ViewBag.ManagerName ?? "— Not assigned —")</div>
+                            <div class="form-text">Only users with 'Manage projects' can change the project manager.</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <a class="btn btn-ghost" asp-action="@(Model.IsNew ? "Index" : "Details")" asp-route-id="@(Model.IsNew ? null : Model.Id)">Cancel</a>
+        <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> @(Model.IsNew ? "Create project" : "Save changes")</button>
+    </div>
+</form>
+@section Scripts { <script src="~/js/pages/projects.js" asp-append-version="true"></script> }

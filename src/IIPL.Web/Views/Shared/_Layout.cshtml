@@ -13,6 +13,14 @@
     var canRoles = await UserCtx.CanAsync(Permissions.System.ManageRoles);
     var canAudit = await UserCtx.CanAsync(Permissions.System.ViewAuditLogs);
     var hasAdmin = canEmployees || canOrg || canLocations || canShifts || canRoles || canAudit;
+    // Phase 2: project management navigation.
+    var canProjects = await UserCtx.CanAsync(Permissions.Projects.View);
+    var projectsLabel = await UserCtx.CanAsync(Permissions.Projects.ViewAllEmployeeTasks) || await UserCtx.CanAsync(Permissions.Projects.Create) ? "Project master" : "My projects";
+    var canMyWork = await UserCtx.CanAsync(Permissions.Projects.UpdateOwnTasks);
+    var canManageTasks = await UserCtx.CanAsync(Permissions.Projects.ManageTasks);
+    var canProjectMonitoring = await UserCtx.CanAsync(Permissions.Projects.ViewReports);
+    var canEmployeeWork = await UserCtx.CanAsync(Permissions.Projects.ViewEmployeeWorkReports);
+    var canDependencies = await UserCtx.CanAsync(Permissions.Projects.ViewDependencies);
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -54,6 +62,32 @@
             @if (canFieldAssign)
             {
                 <a class="nav-item @(Active("Field", "Manage") + Active("Field", "Create") + Active("Field", "Details"))" asp-controller="Field" asp-action="Manage"><i data-lucide="route"></i><span>Field assignments</span></a>
+            }
+            @if (canProjects)
+            {
+                <div class="nav-label">Projects</div>
+                <a class="nav-item @Active("Projects")" asp-controller="Projects" asp-action="Index"><i data-lucide="folder-kanban"></i><span>@projectsLabel</span></a>
+                @if (canMyWork)
+                {
+                    <a class="nav-item @Active("MyWork")" asp-controller="MyWork" asp-action="Index"><i data-lucide="notebook-pen"></i><span>My work</span></a>
+                }
+                @if (canManageTasks)
+                {
+                    <a class="nav-item @Active("Tasks")" asp-controller="Tasks" asp-action="Index"><i data-lucide="list-checks"></i><span>Task management</span></a>
+                }
+                @if (canProjectMonitoring)
+                {
+                    <a class="nav-item @Active("ProjectMonitoring")" asp-controller="ProjectMonitoring" asp-action="Index"><i data-lucide="activity"></i><span>Project monitoring</span></a>
+                }
+                @if (canEmployeeWork)
+                {
+                    <a class="nav-item @Active("EmployeeWork")" asp-controller="EmployeeWork" asp-action="Index"><i data-lucide="user-search"></i><span>Employee work monitoring</span></a>
+                }
+                @if (canDependencies)
+                {
+                    <a class="nav-item @Active("Dependencies")" asp-controller="Dependencies" asp-action="Overview"><i data-lucide="git-branch"></i><span>Dependencies</span></a>
+                    <a class="nav-item @Active("DependencyGraph")" asp-controller="DependencyGraph" asp-action="Index"><i data-lucide="network"></i><span>Dependency graph</span></a>
+                }
             }
             @if (hasAdmin)
             {

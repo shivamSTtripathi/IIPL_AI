@@ -1,0 +1,29 @@
+@* Phase 2: project monitoring panel on the management dashboard. Loaded by ~/js/pages/project-stats.js from /web-api/project-dashboard.
+   It is separate from the attendance figures above and does not change them. Hours shown are self-reported work, not attendance. *@
+<div id="project-stats" class="mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h2 class="h5 mb-0"><i data-lucide="folder-kanban"></i> Project monitoring</h2>
+        <div class="d-flex gap-2">
+            <a class="btn btn-ghost btn-sm" asp-controller="ProjectMonitoring" asp-action="Index">Projects</a>
+            @if (await UserCtx.CanAsync(Permissions.Projects.ViewEmployeeWorkReports)) { <a class="btn btn-ghost btn-sm" asp-controller="EmployeeWork" asp-action="Index">Employees</a> }
+        </div>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi"><div class="kpi-label"><i data-lucide="folder-kanban"></i>Projects</div><div class="kpi-value" id="ps-projects">–</div><div class="kpi-sub" id="ps-projects-sub">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi info"><div class="kpi-label"><i data-lucide="gauge"></i>Overall progress</div><div class="kpi-value" id="ps-progress">–</div><div class="kpi-sub" id="ps-progress-sub">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi success"><div class="kpi-label"><i data-lucide="check-check"></i>Tasks done</div><div class="kpi-value" id="ps-tasks">–</div><div class="kpi-sub" id="ps-tasks-sub">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi danger"><div class="kpi-label"><i data-lucide="alarm-clock"></i>Overdue / blocked</div><div class="kpi-value" id="ps-risk">–</div><div class="kpi-sub" id="ps-risk-sub">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi"><div class="kpi-label"><i data-lucide="users"></i>On projects</div><div class="kpi-value" id="ps-assigned">–</div><div class="kpi-sub" id="ps-assigned-sub">&nbsp;</div></div></div>
+        <div class="col-6 col-md-4 col-xl-2"><div class="kpi warning"><div class="kpi-label"><i data-lucide="layers"></i>Spread thin</div><div class="kpi-value" id="ps-multi">–</div><div class="kpi-sub" id="ps-multi-sub">&nbsp;</div></div></div>
+    </div>
+    <div class="row g-3">
+        <div class="col-xl-4"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Task status</h3></div><div id="ps-chart-status" class="proj-chart"></div></div></div>
+        <div class="col-xl-8"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Project progress</h3><span class="faint small">weighted by estimated hours</span></div><div id="ps-chart-projects" class="proj-chart"></div></div></div>
+        <div class="col-xl-6"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Workload distribution</h3><span class="faint small">open tasks · remaining estimated hours</span></div><div id="ps-chart-workload" class="proj-chart"></div></div></div>
+        <div class="col-xl-6"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Employee contribution (30 days)</h3><span class="faint small">tasks completed · self-reported hours</span></div><div id="ps-chart-contribution" class="proj-chart"></div></div></div>
+    </div>
+    <div class="row g-3 mt-0">
+        <div class="col-xl-7"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Critical dependencies &amp; bottlenecks</h3><span class="faint small" id="ps-dep-sub">&nbsp;</span></div><div id="ps-bottlenecks" class="small"><span class="faint">Loading…</span></div></div></div>
+        <div class="col-xl-5"><div class="panel h-100"><div class="panel-head"><h3 class="h6 mb-0">Critical employees</h3><span class="faint small">others' work depends on them</span></div><div id="ps-critical" class="small"><span class="faint">Loading…</span></div></div></div>
+    </div>
+</div>

@@ -1,0 +1,17 @@
+@using IIPL.Application.Dependencies
+@model DependencyRow
+@{
+    var projectId = (int)ViewData["ProjectId"]!;
+    var returnUrl = (string)ViewData["ReturnUrl"]!;
+}
+<div class="d-flex gap-1 flex-shrink-0">
+    @if (Model.CanDecide)
+    {
+        <form asp-controller="Dependencies" asp-action="Approve" asp-route-projectId="@projectId" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post"><input type="hidden" name="returnUrl" value="@returnUrl" /><button class="btn btn-ghost btn-sm text-success" type="submit" title="Approve"><i data-lucide="check"></i></button></form>
+        <form asp-controller="Dependencies" asp-action="Reject" asp-route-projectId="@projectId" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post" data-confirm="Reject this dependency proposal?"><input type="hidden" name="returnUrl" value="@returnUrl" /><button class="btn btn-ghost btn-sm text-danger" type="submit" title="Reject"><i data-lucide="x"></i></button></form>
+    }
+    @if (Model.CanRemove && Model.Status != IIPL.Domain.Projects.DependencyStatus.Rejected)
+    {
+        <form asp-controller="Dependencies" asp-action="Remove" asp-route-projectId="@projectId" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" method="post" data-confirm="Remove this dependency? It stays in the activity history."><input type="hidden" name="returnUrl" value="@returnUrl" /><button class="btn btn-ghost btn-sm" type="submit" title="Remove"><i data-lucide="trash-2"></i></button></form>
+    }
+</div>

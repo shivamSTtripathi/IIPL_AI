@@ -1,0 +1,184 @@
+@using IIPL.Application.Dependencies
+@using IIPL.Domain.Projects
+@model ProjectDependenciesDto
+@{
+    ViewData["Title"] = $"{Model.Code} · dependencies";
+    ViewData["Subtitle"] = $"{Model.Name} · \"A waits for B\" means A cannot start until B is completed";
+    var analysis = ViewBag.Analysis as DependencyAnalysisDto;
+    var impact = ViewBag.Impact as DelayImpactDto;
+    var delayDays = (int)ViewBag.DelayDays;
+    var impactEmployeeId = ViewBag.ImpactEmployeeId as int?;
+    ViewData["ProjectId"] = Model.ProjectId;
+    ViewData["ReturnUrl"] = Url.Action("Index", new { projectId = Model.ProjectId });
+    string Pill(DependencyStatus s) => s switch { DependencyStatus.Approved => "pill-success", DependencyStatus.Proposed => "pill-warning", _ => "pill-muted" };
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+    var all = Model.ModuleDependencies.Concat(Model.TaskDependencies).ToList();
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap">
+    <div class="d-flex gap-2"><a class="btn btn-ghost" asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId"><i data-lucide="arrow-left"></i> Project</a>
+        @if (await UserCtx.CanAsync(Permissions.Projects.ViewDependencies)) { <a class="btn btn-ghost" asp-controller="DependencyGraph" asp-action="Index" asp-route-projectId="@Model.ProjectId"><i data-lucide="network"></i> Graph</a> }</div>
+    @if (Model.IsArchived) { <span class="pill pill-muted">Archived — read-only</span> }
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="kpi"><div class="kpi-label"><i data-lucide="git-branch"></i>Approved</div><div class="kpi-value">@all.Count(d => d.Status == DependencyStatus.Approved)</div><div class="kpi-sub">@Model.ModuleDependencies.Count(d => d.Status == DependencyStatus.Approved) module · @Model.TaskDependencies.Count(d => d.Status == DependencyStatus.Approved) task</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi warning"><div class="kpi-label"><i data-lucide="hourglass"></i>Waiting for approval</div><div class="kpi-value">@all.Count(d => d.Status == DependencyStatus.Proposed)</div><div class="kpi-sub">proposed by assignees</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi danger"><div class="kpi-label"><i data-lucide="octagon-alert"></i>Blocking now</div><div class="kpi-value">@all.Count(d => d.IsBlocking)</div><div class="kpi-sub">prerequisite not completed</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi @(analysis?.Bottlenecks.Count > 0 ? "danger" : "")"><div class="kpi-label"><i data-lucide="traffic-cone"></i>Bottlenecks</div><div class="kpi-value">@(analysis?.Bottlenecks.Count ?? 0)</div><div class="kpi-sub">blocked or overdue with dependents</div></div></div>
+</div>
+
+@if (Model.CanManage || Model.CanPropose)
+{
+    <div class="panel mb-4">
+        <div class="panel-head"><h2><i data-lucide="plus"></i> @(Model.CanManage ? "Add a dependency" : "Propose a dependency for your task")</h2><span class="faint small">Circular dependencies are refused automatically</span></div>
+        <div class="row g-4">
+            @if (Model.CanManage)
+            {
+                <div class="col-xl-6">
+                    <form asp-action="Add" asp-route-projectId="@Model.ProjectId" method="post" class="row g-2 align-items-end">
+                        <input type="hidden" name="kind" value="@DependencyKind.Module" />
+                        <div class="col-md-6"><label class="form-label" for="md-dep">Module</label><select class="form-select" id="md-dep" name="dependentId" required><option value="">Select…</option>@foreach (var m in Model.Modules) { <option value="@m.Id">@m.Label</option> }</select></div>
+                        <div class="col-md-6"><label class="form-label" for="md-pre">waits for module</label><select class="form-select" id="md-pre" name="prerequisiteId" required><option value="">Select…</option>@foreach (var m in Model.Modules) { <option value="@m.Id">@m.Label</option> }</select></div>
+                        <div class="col-md-9"><input class="form-control" name="note" maxlength="300" placeholder="Note (optional)" aria-label="Note" /></div>
+                        <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Add</button></div>
+                    </form>
+                </div>
+            }
+            <div class="col-xl-6">
+                <form asp-action="Add" asp-route-projectId="@Model.ProjectId" method="post" class="row g-2 align-items-end">
+                    <input type="hidden" name="kind" value="@DependencyKind.Task" />
+                    <div class="col-md-6"><label class="form-label" for="td-dep">Task</label><select class="form-select" id="td-dep" name="dependentId" required><option value="">Select…</option>@foreach (var t in Model.CanManage ? Model.Tasks : Model.MyTasks) { <option value="@t.Id">@t.Label</option> }</select></div>
+                    <div class="col-md-6"><label class="form-label" for="td-pre">waits for task</label><select class="form-select" id="td-pre" name="prerequisiteId" required><option value="">Select…</option>@foreach (var t in Model.Tasks) { <option value="@t.Id">@t.Label</option> }</select></div>
+                    <div class="col-md-9"><input class="form-control" name="note" maxlength="300" placeholder="Note (optional)" aria-label="Note" /></div>
+                    <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">@(Model.CanManage ? "Add" : "Propose")</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@foreach (var (title, icon, rows) in new[] { ("Module dependencies", "boxes", Model.ModuleDependencies), ("Task dependencies", "list-checks", Model.TaskDependencies) })
+{
+    <div class="panel mb-4">
+        <div class="panel-head"><h2><i data-lucide="@icon"></i> @title</h2><span class="faint small">@rows.Count row(s), including rejected proposals</span></div>
+        @if (rows.Count == 0) { <p class="muted mb-0">None yet.</p> }
+        else
+        {
+            <div class="table-wrap"><table class="table table-sm align-middle">
+                <thead><tr><th>Item</th><th></th><th>Waits for</th><th>Status</th><th>Note</th><th>By</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var d in rows)
+                {
+                    <tr class="@(d.Status == DependencyStatus.Rejected ? "proj-inactive" : "")">
+                        <td class="small"><strong>@d.DependentLabel</strong><div class="faint">@d.DependentStatus</div></td>
+                        <td class="faint"><i data-lucide="arrow-left"></i></td>
+                        <td class="small">@d.PrerequisiteLabel<div class="faint">@d.PrerequisiteStatus</div></td>
+                        <td><span class="pill @Pill(d.Status) no-dot">@d.Status</span>@if (d.IsBlocking) { <span class="pill pill-danger no-dot">Blocking</span> }</td>
+                        <td class="small muted">@(d.Note ?? "—")</td>
+                        <td class="small faint">@(d.RequestedBy ?? "—")@if (d.DecidedBy is not null) { <div>@(d.Status == DependencyStatus.Rejected ? "rejected" : "approved") by @d.DecidedBy</div> }</td>
+                        <td><partial name="_DependencyActions" model="d" view-data="ViewData" /></td>
+                    </tr>
+                }
+                </tbody>
+            </table></div>
+        }
+    </div>
+}
+
+@if (analysis is not null)
+{
+    <h2 class="h5 mb-3"><i data-lucide="radar"></i> Dependency analysis <span class="faint small fw-normal">approved dependencies only</span></h2>
+    <div class="row g-4 mb-4">
+        <div class="col-xl-6">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="traffic-cone"></i> Bottlenecks &amp; delayed chains</h2></div>
+                @if (analysis.Bottlenecks.Count == 0) { <p class="muted mb-0">No blocked or overdue item holds anything up.</p> }
+                @foreach (var b in analysis.Bottlenecks)
+                {
+                    <div class="mb-3">
+                        <div><strong>@(b.Kind == DependencyKind.Module ? "Module " : "")@b.Label</strong> <span class="pill pill-danger no-dot">@b.Reason</span></div>
+                        <div class="small faint">Owner(s): @(b.Owners.Count == 0 ? "nobody assigned" : string.Join(", ", b.Owners))</div>
+                        <div class="small">Delayed chain: @string.Join(" → ", b.Chain.Take(8))@(b.Chain.Count > 8 ? $" … +{b.Chain.Count - 8}" : "")</div>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="user-round-cog"></i> Critical employees</h2><span class="faint small">score = waiting items + 3 per sole-owned module + 2 per critical module</span></div>
+                @if (analysis.CriticalEmployees.Count == 0) { <p class="muted mb-0">No employee is critical to other work yet.</p> }
+                else
+                {
+                    <div class="table-wrap"><table class="table table-sm">
+                        <thead><tr><th>Employee</th><th class="text-center">Score</th><th>Why</th></tr></thead>
+                        <tbody>
+                        @foreach (var c in analysis.CriticalEmployees)
+                        {
+                            <tr><td class="small"><a asp-action="Index" asp-route-projectId="@Model.ProjectId" asp-route-impactEmployeeId="@c.EmployeeId" asp-route-delayDays="@delayDays" asp-fragment="impact">@c.Name</a>@if (c.NeedsReassignment) { <span class="pill pill-danger">Needs reassignment</span> }</td>
+                                <td class="text-center fw-semibold">@c.Score</td><td class="small muted">@string.Join("; ", c.Reasons)</td></tr>
+                        }
+                        </tbody>
+                    </table></div>
+                }
+            </div>
+        </div>
+        <div class="col-xl-4">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="user"></i> Modules depending on one person</h2></div>
+                @if (analysis.SingleOwnerModules.Count == 0) { <p class="muted mb-0">Every open module has at least two members (or none).</p> }
+                @foreach (var m in analysis.SingleOwnerModules)
+                {
+                    <div class="small mb-2"><strong>@m.Module</strong>@if (m.IsCritical) { <span class="pill pill-danger no-dot">Critical</span> } <span class="faint">· only @m.Employee · @m.DownstreamCount waiting</span></div>
+                }
+            </div>
+        </div>
+        <div class="col-xl-4">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="users"></i> Work required by others</h2></div>
+                @if (analysis.RequiredByOthers.Count == 0) { <p class="muted mb-0">Nobody's open work holds up a colleague.</p> }
+                @foreach (var r in analysis.RequiredByOthers)
+                {
+                    <div class="small mb-2"><strong>@r.Name</strong> <span class="faint">· @r.WaitingItems item(s) wait · for @string.Join(", ", r.WaitingEmployees)</span></div>
+                }
+            </div>
+        </div>
+        <div class="col-xl-4">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="layers"></i> Shared &amp; critical-module staff</h2></div>
+                @foreach (var s in analysis.SharedEmployees) { <div class="small mb-1"><strong>@s.Name</strong> <span class="faint">· @s.ModulesInProject modules: @string.Join(", ", s.Modules)</span></div> }
+                @foreach (var m in analysis.MultipleDependentTasks) { <div class="small mb-1"><strong>@m.Name</strong> <span class="faint">· @m.Tasks.Count tasks others depend on</span></div> }
+                @foreach (var c in analysis.CriticalModuleMembers) { <div class="small mb-1"><strong>@c.Name</strong> <span class="faint">· on critical module @c.Module@(c.IsLead ? " (lead)" : "")</span></div> }
+                @if (analysis.SharedEmployees.Count + analysis.MultipleDependentTasks.Count + analysis.CriticalModuleMembers.Count == 0) { <p class="muted mb-0">None.</p> }
+            </div>
+        </div>
+    </div>
+
+    <div class="panel" id="impact">
+        <div class="panel-head"><h2><i data-lucide="timer-reset"></i> What if an employee's tasks are delayed?</h2></div>
+        <form method="get" asp-action="Index" asp-route-projectId="@Model.ProjectId" asp-fragment="impact" class="row g-2 align-items-end mb-3">
+            <div class="col-md-5"><label class="form-label" for="impact-emp">Employee</label><select class="form-select" id="impact-emp" name="impactEmployeeId" required><option value="">Select…</option>@foreach (var e in analysis.Employees) { <option value="@e.Id" selected="@(impactEmployeeId == e.Id)">@e.Name</option> }</select></div>
+            <div class="col-md-3"><label class="form-label" for="impact-days">Delay (days)</label><input class="form-control" id="impact-days" type="number" name="delayDays" min="0" max="365" value="@delayDays" /></div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Show impact</button></div>
+        </form>
+        @if (impact is not null)
+        {
+            <p class="small mb-2">If <strong>@impact.EmployeeName</strong>'s @impact.DelayedItems.Count open task(s) slip by @impact.DelayDays day(s):
+                <strong>@impact.Affected.Count</strong> item(s) are held up, <strong class="@(impact.AtRiskCount > 0 ? "text-danger" : "")">@impact.AtRiskCount</strong> due date(s) at risk@(impact.AffectedEmployees.Count > 0 ? ", affecting " + string.Join(", ", impact.AffectedEmployees) : "").</p>
+            @if (impact.Affected.Count == 0) { <p class="muted mb-0">Nothing depends on this employee's open tasks.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm align-middle">
+                    <thead><tr><th>Held up</th><th>Status</th><th>Owner(s)</th><th>Can start from</th><th>Due</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var a in impact.Affected)
+                    {
+                        <tr><td class="small">@(a.Kind == DependencyKind.Module ? "Module " : "")@a.Label</td><td class="small faint">@a.Status</td><td class="small">@(a.Owners.Count == 0 ? "—" : string.Join(", ", a.Owners))</td>
+                            <td class="small text-nowrap">@D(a.EarliestStart)</td><td class="small text-nowrap">@D(a.DueDate)</td><td>@if (a.AtRisk) { <span class="pill pill-danger no-dot">At risk</span> }</td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        }
+    </div>
+}

@@ -1,0 +1,47 @@
+/* Phase 2 — project pages. Builds on site.css variables and components; no existing rule is overridden. */
+
+.proj-name { color: var(--text); text-decoration: none; }
+.proj-name:hover { color: var(--accent); }
+.proj-inactive td { opacity: .65; }
+.proj-count { display: inline-flex; align-items: center; gap: .35rem; }
+.proj-count svg { width: 15px; height: 15px; }
+
+.proj-inline-form { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.proj-inline-form .form-select { width: auto; min-width: 7.5rem; }
+.proj-inline-form .form-control { flex: 1 1 10rem; min-width: 8rem; }
+.proj-release-row td { background: var(--danger-soft); }
+
+.proj-text { white-space: pre-line; }
+
+.proj-activity { list-style: none; margin: 0; padding: 0; max-height: 520px; overflow-y: auto; }
+.proj-activity li { position: relative; padding: 0 0 .85rem 1.1rem; border-left: 2px solid var(--border); margin-left: .35rem; }
+.proj-activity li::before { content: ""; position: absolute; left: -6px; top: .35rem; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.proj-activity li:last-child { padding-bottom: 0; }
+
+/* Step 4 — modules */
+.proj-progress { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin-bottom: .2rem; }
+.proj-progress-bar { height: 100%; background: var(--accent); border-radius: inherit; }
+.proj-kpi-date { font-size: 1.35rem; }
+
+/* Step 5 — tasks and My work */
+.proj-activity li.proj-activity-alert::before { background: var(--danger); }
+.proj-deadline { display: flex; justify-content: space-between; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--border); }
+.proj-deadline:last-child { border-bottom: 0; }
+
+/* Step 6 — monitoring charts */
+.proj-chart { height: 280px; width: 100%; }
+
+/* Step 8 — dependency graph */
+.graph-wrap { position: relative; }
+.dep-graph { height: 68vh; min-height: 460px; width: 100%; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.graph-panel { position: absolute; top: 12px; right: 12px; width: 320px; max-height: calc(100% - 24px); overflow: auto; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); z-index: 2; }
+.graph-key { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; }
+.graph-key span { display: inline-flex; align-items: center; gap: .35rem; }
+.key-line { display: inline-block; width: 26px; height: 0; border-top: 3px solid var(--accent); }
+.key-line.key-blocking { border-top-color: var(--danger); }
+.key-line.key-delayed { border-top: 3px dashed var(--danger); }
+.key-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-3); }
+.key-dot.key-critical { box-shadow: 0 0 0 3px var(--warning); }
+.key-dot.key-shared { border: 2px solid var(--info); }
+.key-dot.key-blocked { border: 2px solid var(--danger); }
+.btn-group .btn.active { background: var(--surface-3); }

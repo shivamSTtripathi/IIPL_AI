@@ -1,0 +1,84 @@
+@model TaskFormModel
+@using IIPL.Domain.Projects
+@using IIPL.Application.Projects
+@{
+    var lookups = ViewBag.Lookups as TaskFormLookups;
+    var task = ViewBag.Task as TaskDetailDto;
+    ViewData["Title"] = Model.IsNew ? "New task" : $"Edit {task?.Key}";
+    ViewData["Subtitle"] = Model.IsNew ? $"{lookups?.ProjectCode} · {lookups?.ProjectName}" : $"{task?.ProjectCode} · {task?.ModuleName}";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<form method="post" asp-action="@(Model.IsNew ? "Create" : "Edit")" asp-route-id="@(Model.IsNew ? null : Model.Id)">
+    <input type="hidden" asp-for="RowVersion" />
+    <input type="hidden" asp-for="ProjectId" />
+    <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="square-check-big"></i> Task</h2></div>
+                <div class="row g-3">
+                    <div class="col-12"><label asp-for="Title" class="form-label">Title</label><input asp-for="Title" class="form-control" maxlength="200" placeholder="e.g. Build login API" /></div>
+                    <div class="col-12"><label asp-for="Description" class="form-label">Description</label><textarea asp-for="Description" class="form-control" rows="5" maxlength="4000"></textarea></div>
+                    <div class="col-12"><label asp-for="Remarks" class="form-label">Remarks</label><textarea asp-for="Remarks" class="form-control" rows="2" maxlength="1000"></textarea></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="panel h-100">
+                <div class="panel-head"><h2><i data-lucide="sliders-horizontal"></i> Planning</h2></div>
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="ModuleId" class="form-label">Module</label>
+                        @if (Model.IsNew && lookups is not null)
+                        {
+                            <select asp-for="ModuleId" class="form-select">
+                                <option value="0">Select…</option>
+                                @foreach (var m in lookups.Modules) { <option value="@m.Id">@m.Name</option> }
+                            </select>
+                        }
+                        else
+                        {
+                            <input type="hidden" asp-for="ModuleId" /><div class="form-control-plaintext">@task?.ModuleName</div>
+                        }
+                    </div>
+                    <div class="col-sm-6">
+                        <label asp-for="Priority" class="form-label">Priority</label>
+                        <select asp-for="Priority" class="form-select" asp-items="Html.GetEnumSelectList<ProjectPriority>()"></select>
+                    </div>
+                    <div class="col-sm-6"><label asp-for="EstimatedHours" class="form-label">Estimated hours</label><input asp-for="EstimatedHours" class="form-control" type="number" min="0" max="99999" step="0.5" /></div>
+                    <div class="col-sm-6"><label asp-for="StartDate" class="form-label">Start date</label><input asp-for="StartDate" class="form-control" type="date" /></div>
+                    <div class="col-sm-6"><label asp-for="DueDate" class="form-label">Due date</label><input asp-for="DueDate" class="form-control" type="date" /></div>
+                    @if (Model.IsNew && lookups is not null)
+                    {
+                        <div class="col-sm-6">
+                            <label asp-for="InitialStatus" class="form-label">Start in</label>
+                            <select asp-for="InitialStatus" class="form-select">
+                                <option value="@ProjectTaskStatus.ToDo">To do</option>
+                                <option value="@ProjectTaskStatus.Backlog">Backlog</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label asp-for="AssigneeEmployeeId" class="form-label">Assign to</label>
+                            <select asp-for="AssigneeEmployeeId" class="form-select">
+                                <option value="">Later</option>
+                                @foreach (var e in lookups.Members) { <option value="@e.Id">@e.Name (@e.Code)</option> }
+                            </select>
+                        </div>
+                        <div class="col-12"><small class="faint">Only project members can be assigned. Someone not yet in the module is added to it automatically.</small></div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex gap-2 justify-content-end mt-4">
+        @if (Model.IsNew)
+        {
+            <a class="btn btn-ghost" asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId">Cancel</a>
+        }
+        else
+        {
+            <a class="btn btn-ghost" asp-action="Details" asp-route-id="@Model.Id">Cancel</a>
+        }
+        <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> @(Model.IsNew ? "Create task" : "Save changes")</button>
+    </div>
+</form>

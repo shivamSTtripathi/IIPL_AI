@@ -1,0 +1,64 @@
+@model IIPL.Shared.Paging.PagedResult<IIPL.Application.Projects.TaskListItem>
+@using IIPL.Domain.Projects
+@using IIPL.Application.Projects
+@{
+    ViewData["Title"] = "Tasks";
+    ViewData["Subtitle"] = "Tasks in the projects you can see";
+    var projectsList = ViewBag.Projects as IReadOnlyList<ProjectPickItem> ?? [];
+    var moduleList = ViewBag.ModuleList as ProjectModulesDto;
+    int? projectId = ViewBag.ProjectId;
+    int? moduleId = ViewBag.ModuleId;
+    ProjectTaskStatus? status = ViewBag.Status;
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-end gap-2 mb-3 flex-wrap">
+    @if (moduleList is { } ml && ml.Access.CanManageTasks && !ml.ProjectIsArchived && ml.ProjectIsActive && ml.Modules.Count > 0)
+    {
+        <a class="btn btn-primary" asp-action="Create" asp-route-projectId="@ml.ProjectId" asp-route-moduleId="@moduleId"><i data-lucide="plus"></i> New task</a>
+    }
+</div>
+<form method="get" class="panel mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label" for="f-search">Search</label><input class="form-control" id="f-search" name="search" value="@ViewBag.Search" placeholder="Title or project code" /></div>
+        <div class="col-md-2">
+            <label class="form-label" for="f-project">Project</label>
+            <select class="form-select" id="f-project" name="projectId" data-autosubmit>
+                <option value="">All</option>
+                @foreach (var p in projectsList) { <option value="@p.Id" selected="@(projectId == p.Id)">@p.Code · @p.Name</option> }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="f-module">Module</label>
+            <select class="form-select" id="f-module" name="moduleId" disabled="@(moduleList is null)">
+                <option value="">All</option>
+                @if (moduleList is not null) { foreach (var m in moduleList.Modules) { <option value="@m.Id" selected="@(moduleId == m.Id)">@m.Name</option> } }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="f-status">Status</label>
+            <select class="form-select" id="f-status" name="status">
+                <option value="">Any</option>
+                @foreach (var s in Enum.GetValues<ProjectTaskStatus>()) { <option value="@s" selected="@(status == s)">@ProjectLabels.Of(s)</option> }
+            </select>
+        </div>
+        <div class="col-md-2 d-flex flex-column gap-1">
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="mine" value="true" id="f-mine" checked="@((bool)ViewBag.Mine)" /><label class="form-check-label" for="f-mine">Assigned to me</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="open" value="true" id="f-open" checked="@((bool)ViewBag.Open)" /><label class="form-check-label" for="f-open">Open only</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="overdue" value="true" id="f-overdue" checked="@((bool)ViewBag.Overdue)" /><label class="form-check-label" for="f-overdue">Overdue only</label></div>
+        </div>
+        <div class="col-md-1"><button class="btn btn-primary w-100" type="submit"><i data-lucide="search"></i></button></div>
+    </div>
+</form>
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="list-checks"></i> Tasks</h2><span class="faint small">@Model.TotalCount task(s)</span></div>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="list-checks"></i><div>No tasks match these filters.</div></div>
+    }
+    else
+    {
+        <partial name="_TaskTable" model="@Model.Items" />
+        <partial name="_Pager" model="@(new PagerModel(Model.Page, Model.TotalPages, Context.Request.Query))" />
+    }
+</div>
+@section Scripts { <script src="~/js/pages/projects.js" asp-append-version="true"></script> }

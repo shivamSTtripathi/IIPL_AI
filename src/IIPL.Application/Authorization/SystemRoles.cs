@@ -23,28 +23,39 @@ public static class SystemRoles
 
     private static readonly string[] AllPermissions = [.. P.All.Select(p => p.Name)];
 
+    // Phase 2 project permissions (see Permissions.Projects).
+    private static readonly string[] AllProjectPermissions = [.. P.All.Where(p => p.Group == nameof(P.Projects)).Select(p => p.Name)];
+
+    private static readonly string[] ProjectViewerPermissions =
+    [
+        P.Projects.View, P.Projects.ViewDependencies, P.Projects.ViewReports, P.Projects.ViewEmployeeWorkReports, P.Projects.UpdateOwnTasks,
+    ];
+
     public static IReadOnlyList<RoleDefinition> Defaults { get; } =
     [
         new(SuperAdministrator, "Complete system configuration", AllPermissions),
         new(ManagingDirector, "Organization-wide executive view", [
             P.Organization.View, P.Locations.View, P.Shifts.View, P.Employees.View, P.Attendance.Mark, P.Attendance.ViewAll,
-            P.Attendance.ViewOthersLocation, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs]),
+            P.Attendance.ViewOthersLocation, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs,
+            .. AllProjectPermissions]),
         new(Administrator, "Day-to-day system administration", [
             P.Organization.View, P.Organization.Manage, P.Locations.View, P.Locations.Manage, P.Shifts.View, P.Shifts.Manage,
             P.Employees.View, P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Attendance.ViewOthersLocation,
-            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs]),
+            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs,
+            .. AllProjectPermissions]),
         new(HrManager, "Onboarding, policies and attendance administration", [
             P.Organization.View, P.Organization.Manage, P.Locations.View, P.Shifts.View, P.Shifts.Manage, P.Employees.View,
             P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Dashboard.ViewManagement]),
         new(DepartmentManager, "Manages a department", [
             P.Organization.View, P.Employees.View, P.Attendance.Mark, P.Attendance.ViewDepartment, P.Attendance.ViewOthersLocation,
-            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement]),
+            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, .. ProjectViewerPermissions]),
         new(TeamLeader, "Leads a team of direct reports", [
-            P.Employees.View, P.Attendance.Mark, P.Attendance.ViewTeam, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement]),
+            P.Employees.View, P.Attendance.Mark, P.Attendance.ViewTeam, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement,
+            .. ProjectViewerPermissions]),
         new(Auditor, "Field audits at external locations", [P.Attendance.Mark, P.Field.Perform]),
         new(SalesExecutive, "Customer visits", [P.Attendance.Mark, P.Field.Perform]),
         new(Developer, "Office or approved remote work", [P.Attendance.Mark, P.Field.Perform]),
-        new(Employee, "Standard employee self-service", [P.Attendance.Mark]),
+        new(Employee, "Standard employee self-service", [P.Attendance.Mark, P.Projects.View, P.Projects.UpdateOwnTasks]),
         new(FieldEmployee, "Works mainly at field locations", [P.Attendance.Mark, P.Field.Perform]),
         new(AccountsEmployee, "Accounts staff", [P.Attendance.Mark]),
         new(ReportingViewer, "Read-only organization reports", [P.Attendance.ViewAll, P.Dashboard.ViewManagement, P.Organization.View]),

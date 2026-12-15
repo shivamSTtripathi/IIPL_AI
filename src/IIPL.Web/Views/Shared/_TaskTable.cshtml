@@ -1,0 +1,29 @@
+@model IReadOnlyList<IIPL.Application.Projects.TaskListItem>
+@* Phase 2: task list shared by task management, module pages and "My work". *@
+@{
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+    var showProject = ViewData["ShowProject"] as bool? ?? true;
+}
+<div class="table-wrap"><table class="table table-hover align-middle">
+    <thead><tr><th>Task</th>@if (showProject) { <th>Project · module</th> }<th>Assignees</th><th>Status</th><th style="min-width:8rem">Progress</th><th>Due</th></tr></thead>
+    <tbody>
+    @foreach (var t in Model)
+    {
+        <tr>
+            <td>
+                <a class="proj-name fw-semibold" asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id"><span class="code">@t.Key</span> @t.Title</a>
+                <div class="mt-1"><partial name="_ProjectStatusPill" model="@t.Priority.ToString()" /></div>
+            </td>
+            @if (showProject) { <td class="small">@t.ProjectCode · @t.ModuleName</td> }
+            <td class="small">@(t.Assignees.Count == 0 ? "Unassigned" : string.Join(", ", t.Assignees))</td>
+            <td>
+                <partial name="_ProjectStatusPill" model="@t.Status.ToString()" />
+                @if (t.IsOverdue) { <partial name="_ProjectStatusPill" model="@("Overdue")" /> }
+                @if (!string.IsNullOrEmpty(t.BlockedReason)) { <div class="small text-danger mt-1">@t.BlockedReason</div> }
+            </td>
+            <td><div class="proj-progress"><div class="proj-progress-bar" style="width:@(t.ProgressPercent)%"></div></div><small class="faint">@t.ProgressPercent%</small></td>
+            <td class="text-nowrap small">@D(t.DueDate)</td>
+        </tr>
+    }
+    </tbody>
+</table></div>

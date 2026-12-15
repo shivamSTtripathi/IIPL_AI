@@ -1,0 +1,42 @@
+@model IReadOnlyList<IIPL.Application.ProjectMonitoring.EmployeeWorkRow>
+@{
+    ViewData["Title"] = "Employee work monitoring";
+    ViewData["Subtitle"] = "Current project workload of the employees you can see. Hours are self-reported, not attendance.";
+    string H(decimal h) => h.ToString("0.##", CultureInfo.InvariantCulture) + " h";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<form method="get" class="d-flex gap-2 mb-3 justify-content-end">
+    <input class="form-control" style="max-width:20rem" name="search" value="@ViewBag.Search" placeholder="Name or employee code" aria-label="Search employees" />
+    <button class="btn btn-primary" type="submit"><i data-lucide="search"></i></button>
+</form>
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="user-search"></i> Employees</h2><span class="faint small">@Model.Count employee(s) · open the name for full details</span></div>
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="users"></i><div>No employees in your scope.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table table-hover align-middle">
+            <thead><tr><th>Employee</th><th>Department</th><th class="text-center">Projects</th><th class="text-center">Modules</th><th class="text-center">Open tasks</th><th class="text-center">Overdue</th><th class="text-center">Blocked</th><th class="text-end">Remaining est.</th><th class="text-end">Logged (7 days)</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model)
+            {
+                <tr class="@(e.Projects == 0 ? "proj-inactive" : "")">
+                    <td><a class="proj-name fw-semibold" asp-action="Details" asp-route-id="@e.EmployeeId">@e.Name</a> <small class="faint">@e.Code</small>
+                        @if (e.NeedsReassignment) { <span class="pill pill-danger">Needs reassignment (@e.Status)</span> }
+                        <div class="small faint">@e.Designation</div></td>
+                    <td class="small">@e.Department</td>
+                    <td class="text-center">@e.Projects</td>
+                    <td class="text-center">@e.Modules</td>
+                    <td class="text-center">@e.OpenTasks</td>
+                    <td class="text-center @(e.OverdueTasks > 0 ? "text-danger fw-semibold" : "")">@e.OverdueTasks</td>
+                    <td class="text-center @(e.BlockedTasks > 0 ? "text-danger fw-semibold" : "")">@e.BlockedTasks</td>
+                    <td class="text-end small">@H(e.RemainingHours)</td>
+                    <td class="text-end small">@H(e.HoursLast7Days)</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

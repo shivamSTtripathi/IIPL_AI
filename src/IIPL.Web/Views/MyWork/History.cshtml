@@ -1,0 +1,37 @@
+@model IReadOnlyList<IIPL.Application.Projects.WorkUpdateDto>
+@{
+    ViewData["Title"] = "My work history";
+    ViewData["Subtitle"] = "Your self-reported daily work updates";
+    DateOnly from = ViewBag.From;
+    DateOnly to = ViewBag.To;
+    string D(DateOnly d) => d.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+    string H(decimal h) => h.ToString("0.##", CultureInfo.InvariantCulture) + " h";
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+<div class="d-flex justify-content-between gap-2 mb-3 flex-wrap">
+    <a class="btn btn-ghost" asp-action="Index"><i data-lucide="arrow-left"></i> My work</a>
+    <form method="get" class="d-flex gap-2 align-items-end">
+        <div><label class="form-label small" for="h-from">From</label><input class="form-control form-control-sm" id="h-from" type="date" name="from" value="@from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        <div><label class="form-label small" for="h-to">To</label><input class="form-control form-control-sm" id="h-to" type="date" name="to" value="@to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" /></div>
+        <button class="btn btn-primary btn-sm" type="submit">Show</button>
+    </form>
+</div>
+<div class="panel">
+    <div class="panel-head"><h2><i data-lucide="history"></i> @D(from) – @D(to)</h2><span class="faint small">@Model.Count update(s) · @H(Model.Sum(w => w.HoursSpent)) in total</span></div>
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="notebook-pen"></i><div>No work updates in this period.</div></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table table-sm">
+            <thead><tr><th>Date</th><th>Project</th><th>Module · task</th><th class="text-end">Hours</th><th>Summary</th><th>Blockers</th></tr></thead>
+            <tbody>
+            @foreach (var w in Model)
+            {
+                <tr><td class="text-nowrap small">@D(w.WorkDate)</td><td class="small">@w.ProjectCode</td><td class="small">@(w.TaskKey ?? w.ModuleName ?? "—")</td><td class="text-end">@H(w.HoursSpent)</td><td class="small">@w.Summary</td><td class="small text-danger">@w.Blockers</td></tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

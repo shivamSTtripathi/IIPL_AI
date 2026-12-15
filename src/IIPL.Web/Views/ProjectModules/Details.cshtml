@@ -1,0 +1,209 @@
+@model IIPL.Application.Projects.ModuleDetailDto
+@using IIPL.Domain.Projects
+@using IIPL.Application.Projects
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData["Subtitle"] = $"Module of {Model.ProjectCode} · {Model.ProjectName}";
+    var canManage = Model.Access.CanManageModules && !Model.ProjectIsArchived;
+    var employees = ViewBag.Employees as IReadOnlyList<EmployeePickItem> ?? [];
+    var moduleTasks = ViewBag.Tasks as IReadOnlyList<TaskListItem> ?? [];
+    string D(DateOnly? d) => d?.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture) ?? "—";
+    string Initials(string n) => string.Concat(n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
+}
+@section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
+
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 flex-wrap">
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+        <partial name="_ProjectStatusPill" model="@Model.Status.ToString()" />
+        <partial name="_ProjectStatusPill" model="@Model.Priority.ToString()" />
+        @if (Model.IsCritical) { <span class="pill pill-danger no-dot">Critical module</span> }
+        @if (Model.IsOverdue) { <partial name="_ProjectStatusPill" model="@("Overdue")" /> }
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-ghost" asp-action="Index" asp-route-projectId="@Model.ProjectId"><i data-lucide="arrow-left"></i> All modules</a>
+        @if (canManage)
+        {
+            <form asp-action="Status" asp-route-projectId="@Model.ProjectId" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" data-confirm="Change the module status?">
+                <select class="form-select form-select-sm" name="status" aria-label="Module status">
+                    @foreach (var s in Enum.GetValues<ModuleStatus>()) { <option value="@s" selected="@(Model.Status == s)">@ProjectLabels.Of(s)</option> }
+                </select>
+                @if (ViewBag.Dependencies is IIPL.Application.Dependencies.ItemDependenciesDto d2 && d2.OpenApprovedPrerequisites > 0) { <label class="form-check-label small d-flex align-items-center gap-1 text-nowrap"><input class="form-check-input m-0" type="checkbox" name="overrideDependencies" value="true" /> Override dependencies</label> }
+                <button class="btn btn-ghost btn-sm text-nowrap" type="submit">Set status</button>
+            </form>
+            <a class="btn btn-primary" asp-action="Edit" asp-route-projectId="@Model.ProjectId" asp-route-id="@Model.Id"><i data-lucide="pencil"></i> Edit</a>
+        }
+    </div>
+</div>
+@if (Model.ProjectIsArchived) { <div class="alert alert-info"><i data-lucide="archive"></i><div>The project is archived, so this module is read-only.</div></div> }
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="kpi"><div class="kpi-label"><i data-lucide="users"></i>Team</div><div class="kpi-value">@Model.CurrentMembers.Count</div><div class="kpi-sub">@Model.PastMembers.Count previous</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi success"><div class="kpi-label"><i data-lucide="list-checks"></i>Tasks</div><div class="kpi-value">@Model.Tasks.Completed/@Model.Tasks.Total</div><div class="kpi-sub">completed · @Model.Tasks.Open open</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi info"><div class="kpi-label"><i data-lucide="gauge"></i>Progress</div><div class="kpi-value">@(Model.Tasks.ProgressPercent is { } p ? p + "%" : "—")</div><div class="kpi-sub">@(Model.Tasks.ProgressPercent is null ? "no tasks yet" : "weighted by estimated hours")</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi @(Model.Tasks.Overdue + Model.Tasks.Blocked > 0 ? "danger" : "")"><div class="kpi-label"><i data-lucide="calendar-clock"></i>Due</div><div class="kpi-value proj-kpi-date">@D(Model.DueDate)</div><div class="kpi-sub">@(Model.CompletedOn is { } c ? "completed " + D(c) : $"{Model.Tasks.Overdue} overdue · {Model.Tasks.Blocked} blocked")</div></div></div>
+</div>
+
+@if (ViewBag.Dependencies is IIPL.Application.Dependencies.ItemDependenciesDto deps)
+{
+    ViewData["ProjectId"] = Model.ProjectId;
+    ViewData["CanViewAll"] = await UserCtx.CanAsync(Permissions.Projects.ViewDependencies);
+    ViewData["ReturnUrl"] = Url.Action("Details", new { projectId = Model.ProjectId, id = Model.Id }) + "#dependencies";
+    if (deps.OpenApprovedPrerequisites > 0 && !(Model.Status is ModuleStatus.Completed or ModuleStatus.Cancelled)) { <div class="alert alert-warning"><i data-lucide="git-branch"></i><div>This module waits for @deps.OpenApprovedPrerequisites unfinished module(s); it cannot start (and its tasks cannot start) until they are completed.</div></div> }
+    <partial name="_DependencyPanel" model="deps" view-data="ViewData" />
+}
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="panel mb-4">
+            <div class="panel-head">
+                <h2><i data-lucide="list-checks"></i> Tasks</h2>
+                @if (Model.Access.CanManageTasks && !Model.ProjectIsArchived && Model.ProjectIsActive && !(Model.Status is ModuleStatus.Completed or ModuleStatus.Cancelled))
+                {
+                    <a class="btn btn-primary btn-sm" asp-controller="Tasks" asp-action="Create" asp-route-projectId="@Model.ProjectId" asp-route-moduleId="@Model.Id"><i data-lucide="plus"></i> New task</a>
+                }
+            </div>
+            @if (moduleTasks.Count == 0)
+            {
+                <p class="muted mb-0">No tasks in this module yet.</p>
+            }
+            else
+            {
+                <partial name="_TaskTable" model="@moduleTasks" view-data="@(new ViewDataDictionary(ViewData) { ["ShowProject"] = false })" />
+            }
+        </div>
+
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="users"></i> Module team</h2><span class="faint small">One employee can work on several modules</span></div>
+            @if (Model.CurrentMembers.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="user-plus"></i><div>No employees assigned to this module yet.</div></div>
+            }
+            else
+            {
+                <div class="table-wrap"><table class="table table-hover align-middle">
+                    <thead><tr><th>Employee</th><th>Responsibility</th><th>Since</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var m in Model.CurrentMembers)
+                    {
+                        <tr>
+                            <td><div class="person"><span class="avatar sm">@Initials(m.EmployeeName)</span><div><strong>@m.EmployeeName</strong> @if (m.IsModuleLead) { <span class="pill pill-accent no-dot">Module lead</span> }<small>@m.EmployeeCode · @m.Designation</small>
+                                @if (m.EmployeeStatus is IIPL.Domain.Organization.EmploymentStatus.Exited or IIPL.Domain.Organization.EmploymentStatus.Suspended) { <span class="pill pill-danger">Needs reassignment (@m.EmployeeStatus)</span> }
+                            </div></div></td>
+                            <td>
+                                @if (canManage)
+                                {
+                                    <form asp-action="UpdateMember" asp-route-projectId="@Model.ProjectId" asp-route-id="@Model.Id" method="post" class="proj-inline-form">
+                                        <input type="hidden" name="memberId" value="@m.Id" />
+                                        <input class="form-control form-control-sm" name="responsibility" value="@m.Responsibility" maxlength="500" placeholder="Responsibility" aria-label="Responsibility" />
+                                        <div class="form-check form-check-inline m-0"><input class="form-check-input" type="checkbox" name="isModuleLead" value="true" id="lead-@m.Id" checked="@m.IsModuleLead" /><label class="form-check-label small" for="lead-@m.Id">Lead</label></div>
+                                        <button class="btn btn-ghost btn-sm" type="submit" title="Save"><i data-lucide="save"></i></button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <span class="muted">@(m.Responsibility ?? "—")</span>
+                                }
+                            </td>
+                            <td class="text-nowrap small">@D(m.AssignedOn)</td>
+                            <td class="text-end">
+                                @if (canManage)
+                                {
+                                    <form asp-action="ReleaseMember" asp-route-projectId="@Model.ProjectId" asp-route-id="@Model.Id" method="post" data-confirm="Release @m.EmployeeName from this module? The assignment stays in the history.">
+                                        <input type="hidden" name="memberId" value="@m.Id" />
+                                        <button class="btn btn-ghost btn-sm" type="submit" title="Release from module"><i data-lucide="user-minus"></i></button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+
+            @if (canManage)
+            {
+                <hr class="my-4" />
+                <div class="panel-head"><h3><i data-lucide="user-plus"></i> Assign project member</h3></div>
+                @if (!Model.ProjectIsActive)
+                {
+                    <p class="muted mb-0">Activate the project to assign employees.</p>
+                }
+                else if (Model.Status is ModuleStatus.Completed or ModuleStatus.Cancelled)
+                {
+                    <p class="muted mb-0">Reopen the module to assign employees.</p>
+                }
+                else if (employees.Count == 0)
+                {
+                    <p class="muted mb-0">Every current project member is already in this module. Add people to the project first, on the <a asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId">project page</a>.</p>
+                }
+                else
+                {
+                    <form asp-action="AddMember" asp-route-projectId="@Model.ProjectId" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label" for="module-employee">Project member</label>
+                            <select class="form-select" id="module-employee" name="employeeId" required>
+                                <option value="">Select…</option>
+                                @foreach (var e in employees) { <option value="@e.Id">@e.Name (@e.Code) · @e.Designation</option> }
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label" for="module-resp">Responsibility</label><input class="form-control" id="module-resp" name="responsibility" maxlength="500" placeholder="e.g. Login API" /></div>
+                        <div class="col-md-2"><label class="form-label" for="module-date">From</label><input class="form-control" id="module-date" type="date" name="assignedOn" /></div>
+                        <div class="col-md-1"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="isModuleLead" value="true" id="module-lead" /><label class="form-check-label small" for="module-lead">Lead</label></div></div>
+                        <div class="col-md-1"><button class="btn btn-primary w-100" type="submit" title="Assign"><i data-lucide="plus"></i></button></div>
+                    </form>
+                }
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="history"></i> Previous module members</h2></div>
+            @if (Model.PastMembers.Count == 0)
+            {
+                <p class="muted mb-0">No previous assignments.</p>
+            }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm">
+                    <thead><tr><th>Employee</th><th>Responsibility</th><th>Period</th></tr></thead>
+                    <tbody>
+                    @foreach (var m in Model.PastMembers)
+                    {
+                        <tr><td>@m.EmployeeName <small class="faint">@m.EmployeeCode</small>@if (m.IsModuleLead) { <small class="faint"> · lead</small> }</td><td class="muted">@(m.Responsibility ?? "—")</td>
+                            <td class="text-nowrap small">@D(m.AssignedOn) → @D(m.ReleasedOn)</td></tr>
+                    }
+                    </tbody>
+                </table></div>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="info"></i> Overview</h2></div>
+            <dl class="row mb-0 small">
+                <dt class="col-5 faint fw-normal">Project</dt><dd class="col-7"><a asp-controller="Projects" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectCode</a></dd>
+                <dt class="col-5 faint fw-normal">Start</dt><dd class="col-7">@D(Model.StartDate)</dd>
+                <dt class="col-5 faint fw-normal">Due</dt><dd class="col-7">@D(Model.DueDate)</dd>
+                @if (Model.CompletedOn is not null) { <dt class="col-5 faint fw-normal">Completed</dt><dd class="col-7">@D(Model.CompletedOn)</dd> }
+                <dt class="col-5 faint fw-normal">Display order</dt><dd class="col-7">@Model.SortOrder</dd>
+            </dl>
+            @if (!string.IsNullOrWhiteSpace(Model.Description)) { <hr /><h3 class="h6">Description</h3><p class="muted proj-text">@Model.Description</p> }
+            @if (!string.IsNullOrWhiteSpace(Model.Responsibilities)) { <h3 class="h6">Responsibilities</h3><p class="muted proj-text mb-0">@Model.Responsibilities</p> }
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="activity"></i> Module activity</h2></div>
+            @if (Model.Activity.Count == 0)
+            {
+                <p class="muted mb-0">No activity yet.</p>
+            }
+            else
+            {
+                <ul class="proj-activity">
+                    @foreach (var act in Model.Activity)
+                    {
+                        <li><div>@act.Summary</div><small class="faint">@act.ActorName · <time data-utc="@act.OccurredAtUtc.ToString("o", CultureInfo.InvariantCulture)" data-fmt="datetime"></time></small></li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>
