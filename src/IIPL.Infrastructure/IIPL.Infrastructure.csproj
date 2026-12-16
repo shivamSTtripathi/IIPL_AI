@@ -15,4 +15,8 @@
     <PackageReference Include="ClosedXML" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="..\IIPL.Web\wwwroot\images\logo_dark.png" Link="Assets\logo_dark.png" LogicalName="IIPL.Infrastructure.Assets.logo_dark.png" />
+  </ItemGroup>
+
 </Project>

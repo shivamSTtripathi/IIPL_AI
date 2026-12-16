@@ -27,6 +27,9 @@
     var canCommMonitoring = await UserCtx.CanAsync(Permissions.Teams.ViewAllConversations)
         || await UserCtx.CanAsync(Permissions.Teams.ViewDepartmentConversations)
         || await UserCtx.CanAsync(Permissions.Teams.ViewCommunicationAuditLogs);
+    // Leave, holiday & birthday management (self-service pages; approval, settings and reports follow in later phases).
+    var canLeaveApply = await UserCtx.CanAsync(Permissions.Leave.Apply) && UserCtx.HasEmployeeProfile;
+    var canLeaveCalendar = await UserCtx.CanAsync(Permissions.Leave.ViewCalendar);
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -81,6 +84,20 @@
             @if (canFieldAssign)
             {
                 <a class="nav-item @(Active("Field", "Manage") + Active("Field", "Create") + Active("Field", "Details"))" asp-controller="Field" asp-action="Manage"><i data-lucide="route"></i><span>Field assignments</span></a>
+            }
+            @if (canLeaveApply || canLeaveCalendar)
+            {
+                <div class="nav-label">Leave management</div>
+                @if (canLeaveApply)
+                {
+                    <a class="nav-item @Active("Leave", "Index")" asp-controller="Leave" asp-action="Index"><i data-lucide="calendar-heart"></i><span>My leave dashboard</span></a>
+                    <a class="nav-item @Active("Leave", "Apply")" asp-controller="Leave" asp-action="Apply"><i data-lucide="calendar-plus"></i><span>Apply for leave</span></a>
+                    <a class="nav-item @(Active("Leave", "History") + Active("Leave", "Details"))" asp-controller="Leave" asp-action="History"><i data-lucide="history"></i><span>My leave history</span></a>
+                }
+                @if (canLeaveCalendar)
+                {
+                    <a class="nav-item @Active("Leave", "Calendar")" asp-controller="Leave" asp-action="Calendar"><i data-lucide="calendar-range"></i><span>Leave calendar</span></a>
+                }
             }
             @if (canProjects)
             {

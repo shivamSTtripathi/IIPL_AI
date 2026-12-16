@@ -99,6 +99,27 @@ public static class Permissions
         public const string ViewCommunicationAuditLogs = "Teams.ViewCommunicationAuditLogs";
     }
 
+    /// <summary>
+    /// Leave, holiday and birthday management. Approval routing is permission-driven: an applicant who holds
+    /// <see cref="ApproveStandard"/> (e.g. HR) is routed to <see cref="ApproveEscalated"/> (Super Admin). Nobody decides their own leave.
+    /// </summary>
+    public static class Leave
+    {
+        public const string Apply = "Leave.Apply";
+        public const string ViewCalendar = "Leave.ViewCalendar";
+        public const string ViewAll = "Leave.ViewAll";
+        public const string ApproveStandard = "Leave.ApproveStandard";
+        public const string ApproveEscalated = "Leave.ApproveEscalated";
+        public const string Override = "Leave.Override";
+        public const string CancelApproved = "Leave.CancelApproved";
+        public const string RecordOnBehalf = "Leave.RecordOnBehalf";
+        public const string ViewAttachments = "Leave.ViewAttachments";
+        public const string ManageBalances = "Leave.ManageBalances";
+        public const string ManageTypes = "Leave.ManageTypes";
+        public const string ManageHolidays = "Leave.ManageHolidays";
+        public const string ViewReports = "Leave.ViewReports";
+    }
+
     public sealed record PermissionInfo(string Name, string Group, string Description);
 
     private static readonly Dictionary<string, string> Descriptions = new(StringComparer.Ordinal)
@@ -148,6 +169,19 @@ public static class Permissions
         [Teams.ViewConversationAttachments] = "Inspect shared attachments during communication monitoring (audited)",
         [Teams.ExportCommunicationRecords] = "Export authorized business communication records (audited)",
         [Teams.ViewCommunicationAuditLogs] = "View communication monitoring inspection audit logs",
+        [Leave.Apply] = "Apply for leave; view and cancel own pending applications, own balance and history",
+        [Leave.ViewCalendar] = "View the leave calendar, holiday list, working-days calendar and birthday calendar",
+        [Leave.ViewAll] = "View every employee's leave applications, history and balances",
+        [Leave.ApproveStandard] = "Approve or reject employees' leave (standard tier)",
+        [Leave.ApproveEscalated] = "Approve or reject leave of approvers such as HR (escalated tier)",
+        [Leave.Override] = "Override leave decisions and re-route pending applications (audited)",
+        [Leave.CancelApproved] = "Cancel approved leave with remarks (balance is restored)",
+        [Leave.RecordOnBehalf] = "Record leave on an employee's behalf, including backdated leave",
+        [Leave.ViewAttachments] = "Open other employees' leave supporting documents (audited)",
+        [Leave.ManageBalances] = "Allocate and adjust leave balances (remarks mandatory, audited)",
+        [Leave.ManageTypes] = "Configure leave types, policies, entitlements and leave settings",
+        [Leave.ManageHolidays] = "Add, edit and delete company holidays",
+        [Leave.ViewReports] = "View and export leave reports",
     };
 
     public static IReadOnlyList<PermissionInfo> All { get; } = typeof(Permissions)

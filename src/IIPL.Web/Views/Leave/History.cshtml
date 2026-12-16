@@ -1,0 +1,66 @@
+@model IIPL.Shared.Paging.PagedResult<IIPL.Application.Leave.LeaveApplicationListItem>
+@using IIPL.Domain.Leave
+@{
+    ViewData["Title"] = "My leave history";
+    ViewData["Subtitle"] = "Every leave application you have made, newest first";
+    var inv = CultureInfo.InvariantCulture;
+    var status = (LeaveStatus?)ViewBag.Status;
+    var year = (int?)ViewBag.Year;
+    var today = (DateOnly)ViewBag.Today;
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-sm-4 col-md-3">
+            <label class="form-label" for="status">Status</label>
+            <select class="form-select" id="status" name="status">
+                <option value="">All statuses</option>
+                @foreach (var s in Enum.GetValues<LeaveStatus>())
+                {
+                    <option value="@s" selected="@(status == s)">@s</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-4 col-md-2">
+            <label class="form-label" for="year">Year</label>
+            <select class="form-select" id="year" name="year">
+                <option value="">All years</option>
+                @for (var y = today.Year + 1; y >= today.Year - 3; y--)
+                {
+                    <option value="@y" selected="@(year == y)">@y</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-4 col-md-2"><button class="btn btn-ghost w-100" type="submit"><i data-lucide="filter"></i> Filter</button></div>
+        <div class="col-md-5 text-md-end"><a class="btn btn-primary" asp-action="Apply"><i data-lucide="calendar-plus"></i> Apply for leave</a></div>
+    </form>
+</div>
+
+<div class="panel">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Application</th><th>Leave type</th><th>Dates</th><th class="text-end">Days</th><th>Applied on</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @if (Model.Items.Count == 0)
+        {
+            <tr><td colspan="7" class="faint">No leave applications @(status is null && year is null ? "yet" : "match these filters").</td></tr>
+        }
+        @foreach (var a in Model.Items)
+        {
+            <tr>
+                <td class="code small text-nowrap">@a.ApplicationNumber</td>
+                <td><span class="lv-swatch d-inline-block me-1" style="width:9px;height:9px;border-radius:3px;background:@a.ColorHex"></span>@a.LeaveTypeName</td>
+                <td>@LeaveFormat.Range(a.StartDate, a.StartSession, a.EndDate, a.EndSession)</td>
+                <td class="text-end">@a.ChargeableDays.ToString("0.#", inv)</td>
+                <td class="text-nowrap">@IndiaTime.Format(a.SubmittedAtUtc, "dd-MM-yyyy")</td>
+                <td><partial name="_LeaveStatusPill" model="a.Status" /></td>
+                <td class="text-end text-nowrap">
+                    @if (a.AttachmentCount > 0) { <i data-lucide="paperclip" class="faint" title="@a.AttachmentCount document(s)"></i> }
+                    <a class="btn btn-ghost btn-sm" asp-action="Details" asp-route-id="@a.Id">View</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Pager" model="@(new PagerModel(Model.Page, Model.TotalPages, Context.Request.Query))" />
+</div>

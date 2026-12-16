@@ -1,0 +1,58 @@
+@{
+    ViewData["Title"] = "Leave calendar";
+    ViewData["Subtitle"] = "Holidays, weekly offs, birthdays and leave in one place";
+    var canApply = await UserCtx.CanAsync(Permissions.Leave.Apply) && UserCtx.HasEmployeeProfile;
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="row g-4" id="leave-calendar" data-can-apply="@(canApply ? "1" : "0")">
+    <div class="col-xl-9">
+        <div class="panel">
+            <div class="panel-head">
+                <h2><i data-lucide="calendar-range"></i> <span id="cal-title">Calendar</span></h2>
+                <div class="lv-cal-toolbar">
+                    <button class="icon-btn" id="cal-prev" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                    <select class="form-select form-select-sm" id="cal-month" aria-label="Month"></select>
+                    <select class="form-select form-select-sm" id="cal-year" aria-label="Year"></select>
+                    <button class="icon-btn" id="cal-next" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+                    <button class="btn btn-ghost btn-sm" id="cal-today" type="button">Today</button>
+                </div>
+            </div>
+            <div class="cal-grid lv-cal mb-3" id="cal-grid" role="grid" aria-label="Leave calendar"><div class="faint">Loading…</div></div>
+            <div class="legend">
+                <span><i class="lv-dot lv-off"></i>Weekly off</span>
+                <span><i class="lv-dot lv-holiday"></i>Holiday</span>
+                <span><i class="lv-dot lv-birthday"></i>Birthday</span>
+                <span><i class="lv-dot lv-approved"></i>Approved</span>
+                <span><i class="lv-dot lv-pending"></i>Pending</span>
+                <span><i class="lv-dot lv-rejected"></i>Rejected (yours)</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="sliders-horizontal"></i> Show</h2></div>
+            <div class="d-grid gap-2" id="cal-filters">
+                <label class="form-check"><input class="form-check-input" type="checkbox" data-filter="holidays" checked /> <span class="form-check-label">Holidays</span></label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" data-filter="offs" checked /> <span class="form-check-label">Sundays and weekly offs</span></label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" data-filter="birthdays" checked /> <span class="form-check-label">Birthdays</span></label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" data-filter="approved" checked /> <span class="form-check-label">Approved leave</span></label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" data-filter="pending" checked /> <span class="form-check-label">Pending leave</span></label>
+                <label class="form-check"><input class="form-check-input" type="checkbox" data-filter="rejected" checked /> <span class="form-check-label">Rejected leave</span></label>
+            </div>
+            <div class="mt-3 pt-3 border-top d-none" id="everyone-wrap">
+                <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="cal-everyone" /> <span class="form-check-label">Everyone's leave</span></label>
+                <div class="form-text">Pending and approved leave of all employees.</div>
+            </div>
+        </div>
+        <div class="panel lv-day-detail" aria-live="polite">
+            <div class="panel-head"><h2><i data-lucide="calendar-search"></i> <span id="day-title">Pick a day</span></h2></div>
+            <div id="day-body" class="faint small">Click a day to see everything on it.</div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/leave-calendar.js" asp-append-version="true"></script>
+    <script src="~/js/pages/leave-calendar-page.js" asp-append-version="true"></script>
+}

@@ -5,6 +5,8 @@ using IIPL.Domain.Audit;
 using IIPL.Domain.Common;
 using IIPL.Domain.Communication;
 using IIPL.Domain.Field;
+using IIPL.Domain.Leave;
+using IIPL.Domain.Notifications;
 using IIPL.Domain.Organization;
 using IIPL.Domain.Privacy;
 using IIPL.Domain.Projects;
@@ -60,6 +62,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ChatMessageReport> ChatMessageReports => Set<ChatMessageReport>();
     public DbSet<CommunicationAuditLog> CommunicationAuditLogs => Set<CommunicationAuditLog>();
 
+    // Leave, holiday & birthday management (schema "leave") and in-app notifications (schema "notify").
+    public DbSet<LeaveType> LeaveTypes => Set<LeaveType>();
+    public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
+    public DbSet<LeavePolicyEntitlement> LeavePolicyEntitlements => Set<LeavePolicyEntitlement>();
+    public DbSet<EmployeeLeavePolicy> EmployeeLeavePolicies => Set<EmployeeLeavePolicy>();
+    public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+    public DbSet<LeaveBalanceTransaction> LeaveBalanceTransactions => Set<LeaveBalanceTransaction>();
+    public DbSet<LeaveApplication> LeaveApplications => Set<LeaveApplication>();
+    public DbSet<LeaveApplicationDay> LeaveApplicationDays => Set<LeaveApplicationDay>();
+    public DbSet<LeaveApprovalAction> LeaveApprovalActions => Set<LeaveApprovalAction>();
+    public DbSet<LeaveAttachment> LeaveAttachments => Set<LeaveAttachment>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<HolidayScope> HolidayScopes => Set<HolidayScope>();
+    public DbSet<LeaveSettings> LeaveSettings => Set<LeaveSettings>();
+    public DbSet<BirthdayGreeting> BirthdayGreetings => Set<BirthdayGreeting>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+
     public async Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken = default)
     {
         var strategy = Database.CreateExecutionStrategy();
@@ -77,6 +97,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         base.OnModelCreating(builder);
         ConfigureIdentity(builder);
         builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // Leave application numbers (LV-2026-000001) come from a sequence, so concurrent submissions never get the same number.
+        builder.HasSequence<long>(Configurations.LeaveSequences.ApplicationNumbers, Schemas.Leave).StartsAt(1).IncrementsBy(1);
 
         // Soft-deleted rows are hidden everywhere unless IgnoreQueryFilters() is used.
         foreach (var entityType in builder.Model.GetEntityTypes().Where(t => typeof(ISoftDeletable).IsAssignableFrom(t.ClrType)))
@@ -167,4 +190,6 @@ public static class Schemas
     public const string Audit = "audit";
     public const string Projects = "proj";
     public const string Communication = "comm";
+    public const string Leave = "leave";
+    public const string Notifications = "notify";
 }

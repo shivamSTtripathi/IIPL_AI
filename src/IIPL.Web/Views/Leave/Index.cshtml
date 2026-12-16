@@ -1,0 +1,143 @@
+@model LeaveDashboardModel
+@{
+    ViewData["Title"] = "My leave";
+    ViewData["Subtitle"] = "Your balances, applications, holidays and birthdays at a glance";
+    var inv = CultureInfo.InvariantCulture;
+    var b = Model.Balance;
+    var canCalendar = await UserCtx.CanAsync(Permissions.Leave.ViewCalendar);
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+@if (Model.BirthdaysToday.Count > 0)
+{
+    <div class="lv-birthday-banner mb-4" role="status">
+        @foreach (var g in Model.BirthdaysToday)
+        {
+            <div>@g.Message</div>
+        }
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
+    <div class="faint small">Leave year @b.Year · balances update automatically when leave is approved, rejected or cancelled.</div>
+    <div class="d-flex gap-2">
+        @if (canCalendar) { <a class="btn btn-ghost" asp-action="Calendar"><i data-lucide="calendar-range"></i> Leave calendar</a> }
+        <a class="btn btn-primary" asp-action="Apply"><i data-lucide="calendar-plus"></i> Apply for leave</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg"><div class="kpi"><div class="kpi-label"><i data-lucide="calendar-check-2"></i>Total allocated</div><div class="kpi-value">@b.TotalAllocated.ToString("0.#", inv)</div><div class="kpi-sub">days this year</div></div></div>
+    <div class="col-6 col-lg"><div class="kpi info"><div class="kpi-label"><i data-lucide="calendar-minus"></i>Used</div><div class="kpi-value">@b.TotalUsed.ToString("0.#", inv)</div><div class="kpi-sub">approved days</div></div></div>
+    <div class="col-6 col-lg"><div class="kpi warning"><div class="kpi-label"><i data-lucide="hourglass"></i>Pending</div><div class="kpi-value">@b.TotalPending.ToString("0.#", inv)</div><div class="kpi-sub">awaiting approval</div></div></div>
+    <div class="col-6 col-lg"><div class="kpi success"><div class="kpi-label"><i data-lucide="wallet"></i>Remaining</div><div class="kpi-value">@b.TotalRemaining.ToString("0.#", inv)</div><div class="kpi-sub">days available</div></div></div>
+    <div class="col-12 col-lg"><div class="kpi danger"><div class="kpi-label"><i data-lucide="ban"></i>Unpaid</div><div class="kpi-value">@b.UnpaidDaysTaken.ToString("0.#", inv)</div><div class="kpi-sub">unpaid days taken</div></div></div>
+</div>
+
+<div class="panel mb-4">
+    <div class="panel-head"><h2><i data-lucide="wallet-cards"></i> Balance by leave type</h2></div>
+    @if (b.Balances.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="info"></i><div>No leave types with a balance are set up yet.</div></div>
+    }
+    else
+    {
+        @if (b.TotalAllocated == 0)
+        {
+            <div class="alert alert-info mb-3"><i data-lucide="info"></i><div>Your leave entitlements have not been set up yet. HR will add them. Until then you can apply only for leave types that do not use a balance, such as unpaid leave.</div></div>
+        }
+        <div class="row g-3">
+            @foreach (var x in b.Balances)
+            {
+                var total = Math.Max(x.TotalAllocated, x.Used + x.Pending);
+                var usedPct = total > 0 ? Math.Min(100m, x.Used * 100m / total) : 0m;
+                var pendingPct = total > 0 ? Math.Min(100m - usedPct, x.Pending * 100m / total) : 0m;
+                <div class="col-sm-6 col-xl-4">
+                    <div class="lv-balance">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="lv-type"><span class="lv-swatch" style="background:@x.ColorHex"></span>@x.LeaveTypeName <span class="faint small">(@x.LeaveTypeCode)</span></div>
+                            <div class="text-end"><div class="lv-remaining">@x.Remaining.ToString("0.#", inv)</div><div class="faint small">remaining</div></div>
+                        </div>
+                        <div class="lv-bar mt-2" aria-hidden="true">
+                            <span style="width:@usedPct.ToString("0.##", inv)%;background:var(--info)"></span>
+                            <span style="width:@pendingPct.ToString("0.##", inv)%;background:var(--warning)"></span>
+                        </div>
+                        <dl>
+                            <div><dt>Allocated</dt><dd>@x.TotalAllocated.ToString("0.#", inv)</dd></div>
+                            <div><dt>Used</dt><dd>@x.Used.ToString("0.#", inv)</dd></div>
+                            <div><dt>Pending</dt><dd>@x.Pending.ToString("0.#", inv)</dd></div>
+                            <div><dt>Left</dt><dd>@x.Remaining.ToString("0.#", inv)</dd></div>
+                        </dl>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-6">
+        <div class="panel h-100">
+            <div class="panel-head">
+                <h2><i data-lucide="history"></i> Recent applications</h2>
+                <a class="btn btn-ghost btn-sm" asp-action="History">All applications <i data-lucide="arrow-right"></i></a>
+            </div>
+            @if (Model.Recent.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="calendar-off"></i><div>You have not applied for leave yet.</div></div>
+            }
+            else
+            {
+                <ul class="lv-list">
+                    @foreach (var a in Model.Recent)
+                    {
+                        <li>
+                            <div>
+                                <a asp-action="Details" asp-route-id="@a.Id" class="fw-semibold">@a.LeaveTypeName</a>
+                                <div class="faint small">@a.ApplicationNumber · @LeaveFormat.Range(a.StartDate, a.StartSession, a.EndDate, a.EndSession) · @a.ChargeableDays.ToString("0.#", inv) day(s)</div>
+                            </div>
+                            <partial name="_LeaveStatusPill" model="a.Status" />
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="plane"></i> Upcoming approved leave</h2></div>
+            @if (Model.UpcomingLeave.Count == 0)
+            {
+                <div class="faint">No upcoming approved leave.</div>
+            }
+            else
+            {
+                <ul class="lv-list">
+                    @foreach (var a in Model.UpcomingLeave)
+                    {
+                        <li><div><a asp-action="Details" asp-route-id="@a.Id">@a.LeaveTypeName</a><div class="faint small">@LeaveFormat.Range(a.StartDate, a.StartSession, a.EndDate, a.EndSession)</div></div><span class="faint small">@a.ChargeableDays.ToString("0.#", inv) day(s)</span></li>
+                    }
+                </ul>
+            }
+        </div>
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="party-popper"></i> Upcoming holidays</h2></div>
+            @if (Model.UpcomingHolidays.Count == 0)
+            {
+                <div class="faint">No more holidays are listed for this year.</div>
+            }
+            else
+            {
+                <ul class="lv-list">
+                    @foreach (var h in Model.UpcomingHolidays)
+                    {
+                        <li>
+                            <div><span class="fw-semibold">@h.Name</span>@if (h.IsOptional) { <span class="pill pill-muted no-dot ms-2">Optional</span> }<div class="faint small">@h.DayName</div></div>
+                            <span class="text-nowrap">@h.Date.ToString("dd MMM yyyy", inv)</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

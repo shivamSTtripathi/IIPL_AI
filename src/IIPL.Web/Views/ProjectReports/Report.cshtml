@@ -13,7 +13,9 @@
         ["from"] = f.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         ["to"] = f.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
     }.Where(kv => kv.Value is not null).ToDictionary(kv => kv.Key, kv => kv.Value!);
-    var csv = new Dictionary<string, string>(query) { ["format"] = "csv" };
+    // asp-all-route-data replaces every other route value (asp-route-id included), so the report key goes in here.
+    var excelRoute = new Dictionary<string, string>(query) { ["id"] = d.Slug };
+    var csvRoute = new Dictionary<string, string>(excelRoute) { ["format"] = "csv" };
     string Cls(ReportValueKind k) => k is ReportValueKind.Count or ReportValueKind.Hours or ReportValueKind.Percent ? "text-end" : k is ReportValueKind.YesNo ? "text-center" : "";
 }
 @section Styles { <link rel="stylesheet" href="~/css/projects.css" asp-append-version="true" /> }
@@ -22,8 +24,8 @@
     @if (Model.Table is not null)
     {
         <div class="d-flex gap-2">
-            <a class="btn btn-primary" asp-action="Export" asp-route-id="@d.Slug" asp-all-route-data="query"><i data-lucide="file-spreadsheet"></i> Export Excel</a>
-            <a class="btn btn-ghost" asp-action="Export" asp-route-id="@d.Slug" asp-all-route-data="csv"><i data-lucide="file-text"></i> CSV</a>
+            <a class="btn btn-primary" asp-action="Export" asp-all-route-data="excelRoute"><i data-lucide="file-spreadsheet"></i> Export Excel</a>
+            <a class="btn btn-ghost" asp-action="Export" asp-all-route-data="csvRoute"><i data-lucide="file-text"></i> CSV</a>
         </div>
     }
 </div>

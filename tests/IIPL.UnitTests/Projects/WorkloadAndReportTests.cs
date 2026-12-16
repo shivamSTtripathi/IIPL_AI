@@ -130,14 +130,37 @@ public sealed class ReportCalculationTests
     }
 
     [Fact]
-    public void Csv_is_quoted_typed_and_safe_from_formula_injection()
+    public void Csv_is_branded_quoted_typed_and_safe_from_formula_injection()
     {
-        var table = new ReportTable("T", "D", [], [new("Name"), new("Due", ReportValueKind.Date), new("Done", ReportValueKind.YesNo),
+        var table = new ReportTable(
+            "Task completion report",
+            "Completed tasks summary",
+            ["=InjectedFilter", "Project: DMS"],
+            [new("Name"), new("Due", ReportValueKind.Date), new("Done", ReportValueKind.YesNo),
                 new("Hours", ReportValueKind.Hours), new("Progress", ReportValueKind.Percent)],
-            [["Sharma, \"Ravi\"", new DateOnly(2026, 12, 5), true, 7.5m, 40], ["=HYPERLINK(\"x\")", null, false, 0m, 0]], [], DateTime.UtcNow);
+            [["Sharma, \"Ravi\"", new DateOnly(2026, 12, 5), true, 7.5m, 40], ["=HYPERLINK(\"x\")", null, false, 0m, 0]],
+            ["Sample note"],
+            new DateTime(2026, 12, 16, 7, 15, 0, DateTimeKind.Utc));
         var bytes = ReportFormat.ToCsv(table);
         Assert.Equal(Encoding.UTF8.GetPreamble(), bytes[..3]);
         var text = Encoding.UTF8.GetString(bytes[3..]);
-        Assert.Equal("Name,Due,Done,Hours,Progress\r\n\"Sharma, \"\"Ravi\"\"\",05-Dec-2026,Yes,7.5,40%\r\n\"'=HYPERLINK(\"\"x\"\")\",,No,0,0%\r\n", text);
+        var expected = string.Join("\r\n",
+            "Innovador Infotech Private Limited,IIPL Attendance Intelligence",
+            "Report,Task completion report",
+            "Description,Completed tasks summary",
+            "Filters / Scope,'=InjectedFilter | Project: DMS",
+            "Generated On,16-Dec-2026 12:45 PM IST",
+            "Total Records,2",
+            "",
+            "Name,Due,Done,Hours,Progress",
+            "\"Sharma, \"\"Ravi\"\"\",05-Dec-2026,Yes,7.5,40%",
+            "\"'=HYPERLINK(\"\"x\"\")\",,No,0,0%",
+            "",
+            "Notes",
+            "• Sample note",
+            "",
+            "Innovador Infotech Private Limited,IIPL Attendance Intelligence,Confidential — Internal Use Only",
+            "");
+        Assert.Equal(expected, text);
     }
 }

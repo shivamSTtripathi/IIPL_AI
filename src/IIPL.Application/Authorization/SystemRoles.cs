@@ -37,37 +37,49 @@ public static class SystemRoles
         P.Teams.ShareFiles, P.Teams.DownloadSharedFiles, P.Teams.SearchMessages,
     ];
 
+    // Leave module: every staff role can apply and see the calendars; approval and administration are granted per the Phase 1 matrix.
+    private static readonly string[] LeaveSelfService = [P.Leave.Apply, P.Leave.ViewCalendar];
+
+    private static readonly string[] LeaveHrPermissions =
+    [
+        P.Leave.Apply, P.Leave.ViewCalendar, P.Leave.ViewAll, P.Leave.ApproveStandard, P.Leave.CancelApproved, P.Leave.RecordOnBehalf,
+        P.Leave.ViewAttachments, P.Leave.ManageBalances, P.Leave.ManageTypes, P.Leave.ManageHolidays, P.Leave.ViewReports,
+    ];
+
     public static IReadOnlyList<RoleDefinition> Defaults { get; } =
     [
         new(SuperAdministrator, "Complete system configuration", AllPermissions),
         new(ManagingDirector, "Organization-wide executive view", [
             P.Organization.View, P.Locations.View, P.Shifts.View, P.Employees.View, P.Attendance.Mark, P.Attendance.ViewAll,
             P.Attendance.ViewOthersLocation, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs,
-            .. AllProjectPermissions, .. TeamsEmployeePermissions]),
+            .. AllProjectPermissions, .. TeamsEmployeePermissions,
+            .. LeaveSelfService, P.Leave.ViewAll, P.Leave.ViewReports]),
         new(Administrator, "Day-to-day system administration", [
             P.Organization.View, P.Organization.Manage, P.Locations.View, P.Locations.Manage, P.Shifts.View, P.Shifts.Manage,
             P.Employees.View, P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Attendance.ViewOthersLocation,
             P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, P.System.ViewAuditLogs,
             .. AllProjectPermissions, .. TeamsEmployeePermissions,
-            P.Teams.ViewAllConversations, P.Teams.ViewConversationAttachments, P.Teams.ViewCommunicationAuditLogs]),
+            P.Teams.ViewAllConversations, P.Teams.ViewConversationAttachments, P.Teams.ViewCommunicationAuditLogs,
+            .. LeaveSelfService]),
         new(HrManager, "Onboarding, policies and attendance administration", [
             P.Organization.View, P.Organization.Manage, P.Locations.View, P.Shifts.View, P.Shifts.Manage, P.Employees.View,
             P.Employees.Manage, P.Attendance.Mark, P.Attendance.ViewAll, P.Dashboard.ViewManagement,
             .. TeamsEmployeePermissions,
-            P.Teams.ViewAllConversations, P.Teams.ViewConversationAttachments, P.Teams.ExportCommunicationRecords, P.Teams.ViewCommunicationAuditLogs]),
+            P.Teams.ViewAllConversations, P.Teams.ViewConversationAttachments, P.Teams.ExportCommunicationRecords, P.Teams.ViewCommunicationAuditLogs,
+            .. LeaveHrPermissions]),
         new(DepartmentManager, "Manages a department", [
             P.Organization.View, P.Employees.View, P.Attendance.Mark, P.Attendance.ViewDepartment, P.Attendance.ViewOthersLocation,
-            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, .. ProjectViewerPermissions, .. TeamsEmployeePermissions]),
+            P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement, .. ProjectViewerPermissions, .. TeamsEmployeePermissions, .. LeaveSelfService]),
         new(TeamLeader, "Leads a team of direct reports", [
             P.Employees.View, P.Attendance.Mark, P.Attendance.ViewTeam, P.Field.Assign, P.Field.Review, P.Dashboard.ViewManagement,
-            .. ProjectViewerPermissions, .. TeamsEmployeePermissions]),
-        new(Auditor, "Field audits at external locations", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
-        new(SalesExecutive, "Customer visits", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
-        new(Developer, "Office or approved remote work", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
-        new(Employee, "Standard employee self-service", [P.Attendance.Mark, P.Projects.View, P.Projects.UpdateOwnTasks, .. TeamsEmployeePermissions]),
-        new(FieldEmployee, "Works mainly at field locations", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions]),
-        new(AccountsEmployee, "Accounts staff", [P.Attendance.Mark, .. TeamsEmployeePermissions]),
-        new(ReportingViewer, "Read-only organization reports", [P.Attendance.ViewAll, P.Dashboard.ViewManagement, P.Organization.View, P.Teams.Access]),
+            .. ProjectViewerPermissions, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(Auditor, "Field audits at external locations", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(SalesExecutive, "Customer visits", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(Developer, "Office or approved remote work", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(Employee, "Standard employee self-service", [P.Attendance.Mark, P.Projects.View, P.Projects.UpdateOwnTasks, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(FieldEmployee, "Works mainly at field locations", [P.Attendance.Mark, P.Field.Perform, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(AccountsEmployee, "Accounts staff", [P.Attendance.Mark, .. TeamsEmployeePermissions, .. LeaveSelfService]),
+        new(ReportingViewer, "Read-only organization reports", [P.Attendance.ViewAll, P.Dashboard.ViewManagement, P.Organization.View, P.Teams.Access, P.Leave.ViewCalendar]),
     ];
 
     /// <summary>Roles that only a Super Administrator may grant (FR-026).</summary>

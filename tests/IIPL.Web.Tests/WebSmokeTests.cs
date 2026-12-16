@@ -686,7 +686,12 @@ public sealed partial class WebSmokeTests(WebFactory factory) : IClassFixture<We
         Assert.Contains(title, page, StringComparison.Ordinal);
         Assert.Contains("Export Excel", page, StringComparison.Ordinal);
 
-        var xlsx = await client.GetAsync("/ProjectReports/Export/" + slug);
+        // Follow the links the page renders, so a link that loses the report key fails here.
+        var (excelHref, csvHref) = ExportLinks(page);
+        Assert.Equal("/ProjectReports/Export/" + slug, excelHref);
+        Assert.Equal("/ProjectReports/Export/" + slug + "?format=csv", csvHref);
+
+        var xlsx = await client.GetAsync(excelHref);
         Assert.Equal(HttpStatusCode.OK, xlsx.StatusCode);
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx.Content.Headers.ContentType!.MediaType);
         var fileName = xlsx.Content.Headers.ContentDisposition!.FileNameStar ?? xlsx.Content.Headers.ContentDisposition.FileName!;
@@ -694,20 +699,59 @@ public sealed partial class WebSmokeTests(WebFactory factory) : IClassFixture<We
         using (var workbook = new XLWorkbook(await xlsx.Content.ReadAsStreamAsync()))
         {
             var sheet = workbook.Worksheet(1);
-            Assert.Equal(title, sheet.Cell(1, 1).GetString());
+            Assert.Single(sheet.Pictures);
+            Assert.Contains(IIPL.Application.ProjectReports.ReportFormat.CompanyName, sheet.Cell(1, 1).GetString(), StringComparison.Ordinal);
+            Assert.Equal(title, sheet.Cell(2, 1).GetString());
             var header = sheet.CellsUsed(c => c.GetString() == firstHeader && c.Style.Font.Bold).FirstOrDefault();
             Assert.NotNull(header);
             Assert.Equal(1, header!.Address.ColumnNumber);
             Assert.True(sheet.SheetView.SplitRow >= header.Address.RowNumber); // header row frozen
         }
 
-        var csv = await client.GetAsync("/ProjectReports/Export/" + slug + "?format=csv");
+        var csv = await client.GetAsync(csvHref);
         Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
         var bytes = await csv.Content.ReadAsByteArrayAsync();
         Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
-        Assert.StartsWith(firstHeader + ",", System.Text.Encoding.UTF8.GetString(bytes[3..]), StringComparison.Ordinal);
+        var csvText = System.Text.Encoding.UTF8.GetString(bytes[3..]);
+        Assert.StartsWith(IIPL.Application.ProjectReports.ReportFormat.CompanyName + ",", csvText, StringComparison.Ordinal);
+        Assert.Contains("\r\n" + firstHeader + ",", csvText, StringComparison.Ordinal);
 
         Assert.Contains("\"title\":\"" + title + "\"", await client.GetStringAsync("/web-api/project-reports/" + slug), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Export_links_keep_the_report_and_the_current_filters()
+    {
+        var client = await factory.SignInAsync("rajesh.kumar@sample.iipl.local", factory.SamplePassword);
+        var page = await client.GetStringAsync("/ProjectReports/Report/task-completion?projectId=1&from=2026-11-01&to=2026-12-15");
+        var (excelHref, csvHref) = ExportLinks(page);
+        Assert.StartsWith("/ProjectReports/Export/task-completion?", excelHref, StringComparison.Ordinal);
+        foreach (var part in new[] { "projectId=1", "from=2026-11-01", "to=2026-12-15" })
+        {
+            Assert.Contains(part, excelHref, StringComparison.Ordinal);
+            Assert.Contains(part, csvHref, StringComparison.Ordinal);
+        }
+        Assert.Contains("format=csv", csvHref, StringComparison.Ordinal);
+        Assert.DoesNotContain("format=", excelHref, StringComparison.Ordinal);
+
+        var xlsx = await client.GetAsync(excelHref);
+        Assert.Equal(HttpStatusCode.OK, xlsx.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx.Content.Headers.ContentType!.MediaType);
+        var csv = await client.GetAsync(csvHref);
+        Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
+        Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
+    }
+
+    private static (string Excel, string Csv) ExportLinks(string page)
+    {
+        static string Href(string page, string label)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(page,
+                "<a[^>]*href=\"(?<href>[^\"]*)\"[^>]*>(?:(?!</a>).)*" + label, System.Text.RegularExpressions.RegexOptions.Singleline);
+            Assert.True(m.Success, "No link labelled " + label);
+            return System.Net.WebUtility.HtmlDecode(m.Groups["href"].Value);
+        }
+        return (Href(page, "Export Excel"), Href(page, "CSV</a>"));
     }
 
     [Fact]

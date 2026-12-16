@@ -1,0 +1,70 @@
+/* Leave, holiday & birthday pages. Builds on site.css tokens (.panel, .pill, .cal-grid, .legend); site.css itself is unchanged. */
+
+/* ---- Status colours shared by pills, legend dots and calendar chips ---- */
+.lv-approved { --lv: var(--success); --lv-soft: var(--success-soft); }
+.lv-pending { --lv: var(--warning); --lv-soft: var(--warning-soft); }
+.lv-rejected { --lv: var(--danger); --lv-soft: var(--danger-soft); }
+.lv-cancelled { --lv: var(--text-3); --lv-soft: var(--surface-3); }
+.lv-holiday { --lv: var(--info); --lv-soft: var(--info-soft); }
+.lv-birthday { --lv: #ec4899; --lv-soft: rgba(236, 72, 153, .14); }
+.lv-off { --lv: var(--text-3); --lv-soft: var(--surface-3); }
+.lv-selected { --lv: var(--accent); --lv-soft: var(--accent-soft); }
+.legend i.lv-dot { background: var(--lv); }
+
+/* ---- Month calendar (apply page and unified calendar) ---- */
+.lv-cal-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lv-cal-toolbar .form-select { width: auto; min-width: 0; padding-top: .3rem; padding-bottom: .3rem; }
+.lv-cal .cal-day { aspect-ratio: auto; min-height: 92px; justify-content: flex-start; gap: 3px; cursor: default; position: relative; overflow: hidden; text-align: left; color: var(--text); }
+.lv-cal.lv-pick .cal-day:not(.empty):not(.blocked) { cursor: pointer; }
+.lv-cal.lv-pick .cal-day:not(.empty):not(.blocked):hover { border-color: var(--accent); }
+.lv-cal .cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lv-cal .cal-day .n { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.lv-cal .cal-day.off { background: var(--surface); }
+.lv-cal .cal-day.off .n { color: var(--danger); }
+.lv-cal .cal-day.holiday { background: var(--info-soft); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+.lv-cal .cal-day.blocked { opacity: .45; }
+.lv-cal .cal-day.in-range { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.lv-cal .cal-day.range-edge { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.lv-cal .cal-day.hidden-off { background: var(--surface-2); }
+.lv-cal .cal-day.hidden-off .n { color: inherit; }
+
+.lv-chip { display: block; font-size: .68rem; line-height: 1.25; padding: 2px 6px; border-radius: 6px; background: var(--lv-soft); color: var(--lv);
+    border-left: 3px solid var(--lv); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.lv-chip.half { background-image: linear-gradient(90deg, var(--lv-soft) 50%, transparent 50%); }
+.lv-more { font-size: .66rem; color: var(--text-3); }
+
+/* Narrow screens: chips become dots so the month stays readable. */
+@media (max-width: 767.98px) {
+    .lv-cal .cal-day { min-height: 52px; padding: 4px; }
+    .lv-cal .cal-day .lv-chip { font-size: 0; padding: 0; width: 8px; height: 8px; border-radius: 50%; border: 0; background: var(--lv); display: inline-block; margin-right: 2px; }
+    .lv-cal .cal-day .lv-more { display: none; }
+}
+
+/* ---- Apply form ---- */
+.lv-readonly { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lv-readonly small { display: block; color: var(--text-3); font-size: .72rem; }
+.lv-readonly strong { font-weight: 600; font-size: .86rem; word-break: break-word; }
+.lv-total { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; padding: 12px; border-radius: 10px; background: var(--accent-soft); }
+.lv-total .big { font-size: 1.6rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.lv-total small { color: var(--text-2); }
+.lv-confirm { text-align: center; padding: 18px 8px; }
+.lv-confirm > [data-lucide], .lv-confirm > svg { width: 40px; height: 40px; color: var(--success); }
+@media (max-width: 575.98px) { .lv-readonly { grid-template-columns: 1fr 1fr; } }
+
+/* ---- Dashboard ---- */
+.lv-balance { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--surface-2); height: 100%; }
+.lv-balance .lv-type { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.lv-balance .lv-swatch { width: 10px; height: 10px; border-radius: 3px; flex: 0 0 auto; }
+.lv-balance .lv-remaining { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lv-balance .lv-bar { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; display: flex; }
+.lv-balance .lv-bar span { display: block; height: 100%; }
+.lv-balance dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 10px 0 0; font-size: .74rem; }
+.lv-balance dt { color: var(--text-3); font-weight: 500; }
+.lv-balance dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lv-list { list-style: none; margin: 0; padding: 0; }
+.lv-list li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.lv-list li:last-child { border-bottom: 0; }
+.lv-birthday-banner { border-radius: 12px; padding: 12px 16px; background: linear-gradient(90deg, rgba(236, 72, 153, .14), var(--accent-soft)); border: 1px solid var(--border); }
+
+/* ---- Day details under the unified calendar ---- */
+.lv-day-detail .lv-chip { white-space: normal; font-size: .78rem; padding: 6px 10px; margin-bottom: 6px; }

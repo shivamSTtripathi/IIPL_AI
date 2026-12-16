@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using IIPL.Shared.Time;
 
 namespace IIPL.Application.ProjectReports;
 
@@ -27,6 +28,9 @@ public sealed record ReportTable(
 /// <summary>Report value formatting shared by the page and the CSV export.</summary>
 public static class ReportFormat
 {
+    public const string CompanyName = "Innovador Infotech Private Limited";
+    public const string ApplicationName = "IIPL Attendance Intelligence";
+
     public static string Display(object? value, ReportValueKind kind) => value switch
     {
         null => string.Empty,
@@ -40,18 +44,55 @@ public static class ReportFormat
     };
 
     /// <summary>
-    /// RFC 4180 CSV with a UTF-8 BOM so Excel opens Indian names correctly. Text that a spreadsheet would read as a formula
-    /// (starting with =, +, -, @, tab or CR) is prefixed with an apostrophe.
+    /// Branded RFC 4180 CSV with a UTF-8 BOM so Excel opens Indian names correctly. Includes the company and system header block,
+    /// applied filters, generation timestamp in IST, record count, data table, notes, and footer. Text that a spreadsheet would read
+    /// as a formula (starting with =, +, -, @, tab or CR) is prefixed with an apostrophe.
     /// </summary>
     public static byte[] ToCsv(ReportTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
         var sb = new StringBuilder();
-        sb.AppendJoin(',', table.Columns.Select(c => Quote(c.Header))).Append("\r\n");
+
+        void AppendRow(params string[] cells) =>
+            sb.AppendJoin(',', cells.Select(c => Quote(Defuse(c)))).Append("\r\n");
+
+        AppendRow(CompanyName, ApplicationName);
+        AppendRow("Report", table.Title);
+        if (!string.IsNullOrWhiteSpace(table.Description))
+        {
+            AppendRow("Description", table.Description);
+        }
+
+        var filters = table.FilterSummary.Count > 0
+            ? string.Join(" | ", table.FilterSummary)
+            : "All records (default scope)";
+        AppendRow("Filters / Scope", filters);
+        AppendRow("Generated On", IndiaTime.Format(table.GeneratedAtUtc, "dd-MMM-yyyy hh:mm tt") + " IST");
+        AppendRow("Total Records", table.Rows.Count.ToString(CultureInfo.InvariantCulture));
+        sb.Append("\r\n");
+
+        sb.AppendJoin(',', table.Columns.Select(c => Quote(Defuse(c.Header)))).Append("\r\n");
         foreach (var row in table.Rows)
         {
-            sb.AppendJoin(',', row.Select((v, i) => Quote(v is string s ? Defuse(s) : Display(v, table.Columns[i].Kind)))).Append("\r\n");
+            sb.AppendJoin(',', table.Columns.Select((col, i) =>
+            {
+                var v = i < row.Count ? row[i] : null;
+                return Quote(Defuse(v is string s ? s : Display(v, col.Kind)));
+            })).Append("\r\n");
         }
+
+        if (table.Notes.Count > 0)
+        {
+            sb.Append("\r\n");
+            AppendRow("Notes");
+            foreach (var note in table.Notes)
+            {
+                AppendRow("• " + note);
+            }
+        }
+
+        sb.Append("\r\n");
+        AppendRow(CompanyName, ApplicationName, "Confidential — Internal Use Only");
 
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(sb.ToString())];
     }

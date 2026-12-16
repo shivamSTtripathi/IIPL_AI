@@ -1,0 +1,12 @@
+@model IIPL.Domain.Leave.LeaveStatus
+@{
+    var (label, css) = Model switch
+    {
+        IIPL.Domain.Leave.LeaveStatus.Approved => ("Approved", "pill-success"),
+        IIPL.Domain.Leave.LeaveStatus.Pending => ("Pending", "pill-warning"),
+        IIPL.Domain.Leave.LeaveStatus.Rejected => ("Rejected", "pill-danger"),
+        IIPL.Domain.Leave.LeaveStatus.Cancelled => ("Cancelled", "pill-muted"),
+        _ => (Model.ToString(), "pill-muted"),
+    };
+}
+<span class="pill @css">@label</span>

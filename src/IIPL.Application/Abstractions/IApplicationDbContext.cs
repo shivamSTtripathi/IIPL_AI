@@ -2,6 +2,8 @@ using IIPL.Domain.Attendance;
 using IIPL.Domain.Audit;
 using IIPL.Domain.Communication;
 using IIPL.Domain.Field;
+using IIPL.Domain.Leave;
+using IIPL.Domain.Notifications;
 using IIPL.Domain.Organization;
 using IIPL.Domain.Privacy;
 using IIPL.Domain.Projects;
@@ -53,6 +55,24 @@ public interface IApplicationDbContext
     DbSet<ChatUserPresence> ChatUserPresences { get; }
     DbSet<ChatMessageReport> ChatMessageReports { get; }
     DbSet<CommunicationAuditLog> CommunicationAuditLogs { get; }
+
+    // Leave, holiday & birthday management (schema "leave") and in-app notifications (schema "notify").
+    DbSet<LeaveType> LeaveTypes { get; }
+    DbSet<LeavePolicy> LeavePolicies { get; }
+    DbSet<LeavePolicyEntitlement> LeavePolicyEntitlements { get; }
+    DbSet<EmployeeLeavePolicy> EmployeeLeavePolicies { get; }
+    DbSet<LeaveBalance> LeaveBalances { get; }
+    DbSet<LeaveBalanceTransaction> LeaveBalanceTransactions { get; }
+    DbSet<LeaveApplication> LeaveApplications { get; }
+    DbSet<LeaveApplicationDay> LeaveApplicationDays { get; }
+    DbSet<LeaveApprovalAction> LeaveApprovalActions { get; }
+    DbSet<LeaveAttachment> LeaveAttachments { get; }
+    DbSet<Holiday> Holidays { get; }
+    DbSet<HolidayScope> HolidayScopes { get; }
+    DbSet<LeaveSettings> LeaveSettings { get; }
+    DbSet<BirthdayGreeting> BirthdayGreetings { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<NotificationRead> NotificationReads { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

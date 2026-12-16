@@ -57,6 +57,7 @@ public sealed class DbSeeder(
     {
         await SeedPermissionsAndRolesAsync(cancellationToken);
         await SeedSchedulingDefaultsAsync(cancellationToken);
+        await new LeaveReferenceDataSeeder(db, logger).SeedAsync(cancellationToken);
         await SeedSuperAdminAsync();
         if (allowSampleData && options.Value.SampleData)
         {

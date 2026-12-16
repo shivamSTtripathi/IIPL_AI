@@ -92,6 +92,12 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         b.HasIndex(x => new { x.DepartmentId, x.Status });
         b.HasIndex(x => x.ManagerId);
 
+        // Leave module: private date of birth, plus persisted month/day columns so the birthday calendar never needs the year.
+        b.ToTable(t => t.HasCheckConstraint("CK_Employees_DateOfBirth", "[DateOfBirth] IS NULL OR [DateOfBirth] < [DateOfJoining]"));
+        b.Property<int?>("BirthMonth").HasComputedColumnSql("DATEPART(month, [DateOfBirth])", stored: true);
+        b.Property<int?>("BirthDay").HasComputedColumnSql("DATEPART(day, [DateOfBirth])", stored: true);
+        b.HasIndex("BirthMonth", "BirthDay").HasDatabaseName("IX_Employees_Birthday");
+
         b.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Designation).WithMany().HasForeignKey(x => x.DesignationId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);

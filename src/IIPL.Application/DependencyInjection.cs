@@ -48,6 +48,21 @@ public static class DependencyInjection
         services.AddScoped<ITeamsMessagingService, TeamsMessagingService>();
         services.AddScoped<ICommunicationMonitoringService, CommunicationMonitoringService>();
         services.AddScoped<IPresenceService, PresenceService>();
+
+        // Leave, holiday & birthday management, and in-app notifications.
+        services.AddScoped<IIPL.Application.Leave.LeaveAccess>();
+        services.AddScoped<IIPL.Application.Leave.LeaveLedger>();
+        services.AddScoped<IIPL.Application.Notifications.INotificationService, IIPL.Application.Notifications.NotificationService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveConfigurationService, IIPL.Application.Leave.LeaveConfigurationService>();
+        services.AddScoped<IIPL.Application.Leave.IHolidayService, IIPL.Application.Leave.HolidayService>();
+        services.AddScoped<IIPL.Application.Leave.IWorkingDaysService, IIPL.Application.Leave.WorkingDaysService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveBalanceService, IIPL.Application.Leave.LeaveBalanceService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveApplicationService, IIPL.Application.Leave.LeaveApplicationService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveApprovalService, IIPL.Application.Leave.LeaveApprovalService>();
+        services.AddScoped<IIPL.Application.Leave.IBirthdayService, IIPL.Application.Leave.BirthdayService>();
+        services.AddScoped<IIPL.Application.Leave.LeaveAttachmentStore>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveAttachmentService, IIPL.Application.Leave.LeaveAttachmentService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveCalendarService, IIPL.Application.Leave.LeaveCalendarService>();
         return services;
     }
 }

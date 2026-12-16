@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Local-only files (test logins etc.), never committed
 local/
+
+# Leave supporting documents (may contain medical information) must never be committed.
+src/IIPL.Web/App_Data/LeaveUploads/

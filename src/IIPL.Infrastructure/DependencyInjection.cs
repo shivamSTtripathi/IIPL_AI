@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.Configure<AttendanceJobOptions>(configuration.GetSection(AttendanceJobOptions.SectionName));
         services.Configure<IIPL.Application.Workload.WorkloadOptions>(configuration.GetSection(IIPL.Application.Workload.WorkloadOptions.SectionName));
         services.Configure<TeamsOptions>(configuration.GetSection(TeamsOptions.SectionName));
+        services.Configure<IIPL.Application.Leave.LeaveOptions>(configuration.GetSection(IIPL.Application.Leave.LeaveOptions.SectionName));
 
         services.AddHttpContextAccessor();
         services.AddMemoryCache();
@@ -80,6 +81,8 @@ public static class DependencyInjection
         services.TryAddScoped<IChatRealtimePublisher, NullChatRealtimePublisher>();
         services.AddScoped<IChatFileStorage, LocalChatFileStorage>();
         services.TryAddScoped<IMalwareScanner, NoOpMalwareScanner>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveDirectory, IIPL.Infrastructure.Leave.LeaveDirectory>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveFileStorage, IIPL.Infrastructure.Leave.LocalLeaveFileStorage>();
         services.AddScoped<DbSeeder>();
         services.AddSingleton<IIPL.Application.Abstractions.IExcelExporter, IIPL.Infrastructure.Reports.ClosedXmlExcelExporter>();
 

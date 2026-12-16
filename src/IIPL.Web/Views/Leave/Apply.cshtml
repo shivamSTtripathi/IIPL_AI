@@ -1,0 +1,135 @@
+@model LeaveApplyModel
+@{
+    ViewData["Title"] = "Apply for leave";
+    ViewData["Subtitle"] = "Pick your dates on the calendar, then fill in the form";
+    var inv = CultureInfo.InvariantCulture;
+    var a = Model.Applicant;
+    var rules = Model.AttachmentRules;
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="row g-4" id="leave-apply"
+     data-today="@Model.Today.ToString("yyyy-MM-dd", inv)"
+     data-joined="@a.DateOfJoining.ToString("yyyy-MM-dd", inv)"
+     data-preselect="@Model.PreselectedDate?.ToString("yyyy-MM-dd", inv)"
+     data-max-mb="@rules.MaxSizeMb"
+     data-extensions="@rules.Accept">
+    <div class="col-xl-7">
+        <div class="panel">
+            <div class="panel-head">
+                <h2><i data-lucide="calendar-days"></i> <span id="cal-title">Calendar</span></h2>
+                <div class="lv-cal-toolbar">
+                    <button class="icon-btn" id="cal-prev" type="button" aria-label="Previous month"><i data-lucide="chevron-left"></i></button>
+                    <select class="form-select form-select-sm" id="cal-month" aria-label="Month"></select>
+                    <select class="form-select form-select-sm" id="cal-year" aria-label="Year"></select>
+                    <button class="icon-btn" id="cal-next" type="button" aria-label="Next month"><i data-lucide="chevron-right"></i></button>
+                    <button class="btn btn-ghost btn-sm" id="cal-today" type="button">Today</button>
+                </div>
+            </div>
+            <p class="faint small mb-3" id="cal-hint">Click a day to start. Click a second day to choose a range, or the same day again for a single day.</p>
+            <div class="cal-grid lv-cal lv-pick mb-3" id="cal-grid" role="grid" aria-label="Leave calendar"><div class="faint">Loading…</div></div>
+            <div class="legend">
+                <span><i class="lv-dot lv-selected"></i>Selected</span>
+                <span><i class="lv-dot lv-off"></i>Weekly off</span>
+                <span><i class="lv-dot lv-holiday"></i>Holiday</span>
+                <span><i class="lv-dot lv-birthday"></i>Birthday</span>
+                <span><i class="lv-dot lv-approved"></i>Approved</span>
+                <span><i class="lv-dot lv-pending"></i>Pending</span>
+                <span><i class="lv-dot lv-rejected"></i>Rejected</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="panel" id="apply-panel">
+            <div class="panel-head"><h2><i data-lucide="file-pen-line"></i> Leave application</h2></div>
+            <form id="apply-form" novalidate enctype="multipart/form-data">
+                <div class="lv-readonly mb-3" aria-label="Your details">
+                    <div><small>Employee name</small><strong>@a.Name</strong></div>
+                    <div><small>Employee ID</small><strong>@a.EmployeeCode</strong></div>
+                    <div><small>Department</small><strong>@a.Department</strong></div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="leaveTypeId">Leave type <span class="text-danger">*</span></label>
+                    <select class="form-select" id="leaveTypeId" name="LeaveTypeId" required>
+                        <option value="">Choose a leave type…</option>
+                        @foreach (var t in Model.LeaveTypes)
+                        {
+                            <option value="@t.Id" data-half="@(t.Rules.AllowHalfDay ? "1" : "0")" data-negative="@(t.Rules.AllowNegativeBalance ? "1" : "0")">@t.Name</option>
+                        }
+                    </select>
+                    @if (Model.LeaveTypes.Count == 0) { <div class="form-text text-danger">No leave types are available. Please contact HR.</div> }
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-7">
+                        <label class="form-label" for="startDate">Start date <span class="text-danger">*</span></label>
+                        <input class="form-control" type="date" id="startDate" name="StartDate" required min="@a.DateOfJoining.ToString("yyyy-MM-dd", inv)" />
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label" for="startSession">Session</label>
+                        <select class="form-select" id="startSession" name="StartSession"></select>
+                    </div>
+                    <div class="col-7">
+                        <label class="form-label" for="endDate">End date <span class="text-danger">*</span></label>
+                        <input class="form-control" type="date" id="endDate" name="EndDate" required min="@a.DateOfJoining.ToString("yyyy-MM-dd", inv)" />
+                    </div>
+                    <div class="col-5" id="end-session-wrap">
+                        <label class="form-label" for="endSession">Session</label>
+                        <select class="form-select" id="endSession" name="EndSession"></select>
+                    </div>
+                </div>
+
+                <div class="lv-total mb-3" id="total-box" aria-live="polite">
+                    <div><div class="big" id="total-days">0</div><small>leave day(s)</small></div>
+                    <div class="small muted" id="total-detail">Select your dates to see the number of leave days.</div>
+                </div>
+                <div class="alert alert-danger d-none" id="preview-error" role="alert"><i data-lucide="circle-alert"></i><div></div></div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="reason">Reason for leave <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="reason" name="Reason" rows="3" maxlength="1000" required></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="attachment">Supporting document <span id="attach-required" class="text-danger d-none">* required for this leave</span></label>
+                    <input class="form-control" type="file" id="attachment" name="Attachment" accept="@rules.Accept" />
+                    <div class="form-text">Optional unless marked required. Allowed: @string.Join(", ", rules.Extensions.Select(e => e.TrimStart('.').ToUpperInvariant())); up to @rules.MaxSizeMb MB. Only you and HR can open it.</div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="emergencyContact">Emergency contact</label>
+                        <input class="form-control" id="emergencyContact" name="EmergencyContact" maxlength="150" placeholder="Name and phone (optional)" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="additionalRemarks">Additional remarks</label>
+                        <input class="form-control" id="additionalRemarks" name="AdditionalRemarks" maxlength="1000" placeholder="Optional" />
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 justify-content-end">
+                    <button class="btn btn-ghost" type="reset" id="apply-reset">Clear</button>
+                    <button class="btn btn-primary" type="submit" id="apply-submit" disabled><i data-lucide="send"></i> Submit application</button>
+                </div>
+            </form>
+
+            <div class="lv-confirm d-none" id="apply-done" role="status">
+                <i data-lucide="circle-check-big"></i>
+                <h3 class="h5 mt-2">Application submitted</h3>
+                <p class="muted mb-1">Application number <strong id="done-number"></strong></p>
+                <p class="faint small" id="done-detail"></p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <a class="btn btn-ghost" id="done-link" href="#"><i data-lucide="file-text"></i> View application</a>
+                    <button class="btn btn-primary" type="button" id="apply-another"><i data-lucide="calendar-plus"></i> Apply again</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/leave-calendar.js" asp-append-version="true"></script>
+    <script src="~/js/pages/leave-apply.js" asp-append-version="true"></script>
+}

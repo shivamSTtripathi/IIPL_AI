@@ -1,0 +1,134 @@
+@model IIPL.Application.Leave.LeaveApplicationDetailDto
+@using IIPL.Domain.Leave
+@using IIPL.Application.Leave
+@{
+    var s = Model.Summary;
+    ViewData["Title"] = "Leave " + s.ApplicationNumber;
+    ViewData["Subtitle"] = s.EmployeeName + " · " + s.LeaveTypeName;
+    var inv = CultureInfo.InvariantCulture;
+    var files = ViewBag.Attachments as IReadOnlyList<LeaveAttachmentDto>;
+    var rules = (LeaveAttachmentRulesDto)ViewBag.AttachmentRules;
+    // CanCancel means "my own application, still pending", which is exactly when documents may be added.
+    var canAddFile = Model.CanCancel && files is not null && files.Count < LeaveLimits.MaxAttachmentsPerApplication;
+    var offDays = Model.Days.Where(d => !d.IsChargeable).GroupBy(d => d.Date).Select(g => g.First()).ToList();
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
+    <a class="btn btn-ghost btn-sm" asp-action="History"><i data-lucide="arrow-left"></i> My leave history</a>
+    <partial name="_LeaveStatusPill" model="s.Status" />
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="panel mb-4">
+            <div class="panel-head"><h2><i data-lucide="file-text"></i> Application</h2><span class="code small">@s.ApplicationNumber</span></div>
+            <div class="row g-3">
+                <div class="col-sm-6"><div class="faint small">Employee</div><div class="fw-semibold">@s.EmployeeName</div><div class="faint small">@s.EmployeeCode · @s.Department</div></div>
+                <div class="col-sm-6"><div class="faint small">Leave type</div><div class="fw-semibold"><span class="d-inline-block me-1" style="width:9px;height:9px;border-radius:3px;background:@s.ColorHex"></span>@s.LeaveTypeName</div></div>
+                <div class="col-sm-6"><div class="faint small">Dates</div><div class="fw-semibold">@LeaveFormat.Range(s.StartDate, s.StartSession, s.EndDate, s.EndSession)</div></div>
+                <div class="col-sm-6"><div class="faint small">Leave days</div><div class="fw-semibold">@s.ChargeableDays.ToString("0.#", inv) <span class="faint small fw-normal">of @s.CalendarDays calendar day(s)</span></div></div>
+                <div class="col-sm-6"><div class="faint small">Applied on</div><div>@IndiaTime.Format(s.SubmittedAtUtc)</div></div>
+                <div class="col-sm-6"><div class="faint small">Approval by</div><div>@(s.RouteTier == LeaveRouteTier.Escalated ? "Super Admin" : "HR")</div></div>
+                <div class="col-12"><div class="faint small">Reason</div><div style="white-space:pre-line">@Model.Reason</div></div>
+                @if (!string.IsNullOrWhiteSpace(Model.EmergencyContact)) { <div class="col-sm-6"><div class="faint small">Emergency contact</div><div>@Model.EmergencyContact</div></div> }
+                @if (!string.IsNullOrWhiteSpace(Model.AdditionalRemarks)) { <div class="col-sm-6"><div class="faint small">Additional remarks</div><div>@Model.AdditionalRemarks</div></div> }
+                @if (Model.DecidedAtUtc is not null)
+                {
+                    <div class="col-12"><div class="faint small">Decision (@IndiaTime.Format(Model.DecidedAtUtc))</div><div>@(string.IsNullOrWhiteSpace(Model.DecisionRemarks) ? "No remarks." : Model.DecisionRemarks)</div></div>
+                }
+                @if (Model.CancelledAtUtc is not null)
+                {
+                    <div class="col-12"><div class="faint small">Cancelled (@IndiaTime.Format(Model.CancelledAtUtc))</div><div>@(string.IsNullOrWhiteSpace(Model.CancellationReason) ? "No reason given." : Model.CancellationReason)</div></div>
+                }
+            </div>
+            @if (offDays.Count > 0)
+            {
+                <div class="alert alert-info mt-3 mb-0"><i data-lucide="info"></i><div>Not counted as leave:
+                    @string.Join(", ", offDays.Select(d => d.Date.ToString("ddd dd MMM", inv) + (d.NonChargeableReason == NonChargeableReason.Holiday ? " (holiday)" : " (weekly off)"))).</div></div>
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="paperclip"></i> Supporting documents</h2></div>
+            @if (files is null)
+            {
+                <div class="faint">You do not have access to these documents.</div>
+            }
+            else
+            {
+                @if (files.Count == 0) { <div class="faint mb-3">No documents attached.</div> }
+                else
+                {
+                    <ul class="lv-list mb-3">
+                        @foreach (var f in files)
+                        {
+                            <li>
+                                <div><i data-lucide="file"></i> <span class="fw-semibold">@f.FileName</span><div class="faint small">@((f.SizeBytes / 1024d).ToString("0.#", inv)) KB · @IndiaTime.Format(f.UploadedAtUtc)@(f.UploadedBy is null ? "" : " · " + f.UploadedBy)</div></div>
+                                <div class="d-flex gap-2">
+                                    @if (f.CanPreview) { <a class="btn btn-ghost btn-sm" asp-action="Attachment" asp-route-id="@f.Id" target="_blank" rel="noopener">Open</a> }
+                                    <a class="btn btn-ghost btn-sm" asp-action="Attachment" asp-route-id="@f.Id" asp-route-download="true"><i data-lucide="download"></i></a>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (canAddFile)
+                {
+                    <form asp-action="AddAttachment" asp-route-id="@s.Id" method="post" enctype="multipart/form-data" class="d-flex gap-2 flex-wrap align-items-end">
+                        <div class="flex-grow-1">
+                            <label class="form-label" for="file">Add a document</label>
+                            <input class="form-control" type="file" id="file" name="file" accept="@rules.Accept" required />
+                            <div class="form-text">Allowed: @string.Join(", ", rules.Extensions.Select(e => e.TrimStart('.').ToUpperInvariant())); up to @rules.MaxSizeMb MB.</div>
+                        </div>
+                        <button class="btn btn-ghost" type="submit"><i data-lucide="upload"></i> Upload</button>
+                    </form>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        @if (Model.CanCancel)
+        {
+            <div class="panel mb-4">
+                <div class="panel-head"><h2><i data-lucide="undo-2"></i> Withdraw application</h2></div>
+                <p class="muted small">You can withdraw this application while it is pending. Any days held from your balance are returned.</p>
+                <form asp-action="Cancel" asp-route-id="@s.Id" method="post" data-confirm="Withdraw this leave application?">
+                    <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+                    <label class="form-label" for="remarks">Reason (optional)</label>
+                    <input class="form-control mb-2" id="remarks" name="remarks" maxlength="1000" />
+                    <button class="btn btn-ghost w-100" type="submit"><i data-lucide="x"></i> Withdraw application</button>
+                </form>
+            </div>
+        }
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="history"></i> History</h2></div>
+            <ul class="timeline">
+                @foreach (var h in Model.History)
+                {
+                    <li>
+                        <span class="dot @(h.ToStatus == LeaveStatus.Rejected || h.ToStatus == LeaveStatus.Cancelled ? "out" : "")"></span>
+                        <div class="fw-semibold">@LeaveHistoryLabel(h.Action)</div>
+                        <div class="faint small">@IndiaTime.Format(h.OccurredAtUtc)@(h.ActorName is null ? "" : " · " + h.ActorName)</div>
+                        @if (!string.IsNullOrWhiteSpace(h.Remarks)) { <div class="small muted">@h.Remarks</div> }
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@functions {
+    private static string LeaveHistoryLabel(LeaveApprovalActionType action) => action switch
+    {
+        LeaveApprovalActionType.Submitted => "Submitted",
+        LeaveApprovalActionType.Approved => "Approved",
+        LeaveApprovalActionType.Rejected => "Rejected",
+        LeaveApprovalActionType.Cancelled => "Cancelled",
+        LeaveApprovalActionType.Overridden => "Decision overridden",
+        LeaveApprovalActionType.Rerouted => "Sent to another approver",
+        LeaveApprovalActionType.AttachmentAdded => "Document added",
+        _ => action.ToString(),
+    };
+}

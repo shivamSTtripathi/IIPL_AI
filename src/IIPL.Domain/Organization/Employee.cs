@@ -38,6 +38,13 @@ public sealed class Employee : AuditableEntity
     public string? Mobile { get; private set; }
     public string? EmergencyContact { get; private set; }
     public DateOnly DateOfJoining { get; private set; }
+
+    /// <summary>
+    /// Private personal data: only HR/administrators and the employee see the full date. Everyone else only ever sees
+    /// the birthday's day and month (birthday calendar).
+    /// </summary>
+    public DateOnly? DateOfBirth { get; private set; }
+
     public DateOnly? DateOfExit { get; private set; }
     public EmploymentType EmploymentType { get; private set; }
     public EmploymentStatus Status { get; private set; }
@@ -72,6 +79,36 @@ public sealed class Employee : AuditableEntity
         Mobile = Guard.Optional(mobile, nameof(Mobile), 20);
         DateOfJoining = dateOfJoining;
         EmploymentType = employmentType;
+    }
+
+    /// <summary>Earliest accepted date of birth.</summary>
+    public static readonly DateOnly MinDateOfBirth = new(1940, 1, 1);
+
+    /// <summary>Minimum age on the date of joining.</summary>
+    public const int MinAgeAtJoining = 18;
+
+    /// <summary>Sets or clears the date of birth. It must be in the past and the employee at least 18 on the date of joining.</summary>
+    public void SetDateOfBirth(DateOnly? dateOfBirth, DateOnly today)
+    {
+        if (dateOfBirth is { } dob)
+        {
+            if (dob >= today)
+            {
+                throw new DomainException("Date of birth must be in the past.");
+            }
+
+            if (dob < MinDateOfBirth)
+            {
+                throw new DomainException("Date of birth must be on or after 01-01-1940.");
+            }
+
+            if (dob.AddYears(MinAgeAtJoining) > DateOfJoining)
+            {
+                throw new DomainException($"The employee must be at least {MinAgeAtJoining} years old on the date of joining.");
+            }
+        }
+
+        DateOfBirth = dateOfBirth;
     }
 
     public void UpdateContact(string? mobile, string? emergencyContact)
