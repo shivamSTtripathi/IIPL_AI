@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.Configure<AttendanceJobOptions>(configuration.GetSection(AttendanceJobOptions.SectionName));
+        services.Configure<BirthdayJobOptions>(configuration.GetSection(BirthdayJobOptions.SectionName));
         services.Configure<IIPL.Application.Workload.WorkloadOptions>(configuration.GetSection(IIPL.Application.Workload.WorkloadOptions.SectionName));
         services.Configure<TeamsOptions>(configuration.GetSection(TeamsOptions.SectionName));
         services.Configure<IIPL.Application.Leave.LeaveOptions>(configuration.GetSection(IIPL.Application.Leave.LeaveOptions.SectionName));
@@ -94,6 +95,7 @@ public static class DependencyInjection
         if (runBackgroundJobs)
         {
             services.AddHostedService<DailyAttendanceCloseJob>();
+            services.AddHostedService<BirthdayGreetingJob>();
         }
 
         return services;

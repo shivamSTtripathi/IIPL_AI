@@ -1,0 +1,16 @@
+@model IReadOnlyList<IIPL.Application.Leave.LeaveReportDefinition>
+@{
+    ViewData["Title"] = "Leave reports";
+    ViewData["Subtitle"] = "View on screen or download as Excel or CSV";
+}
+<div class="row g-3">
+    @foreach (var r in Model)
+    {
+        <div class="col-md-6 col-xl-3">
+            <a class="panel d-block h-100 text-decoration-none" asp-action="Report" asp-route-id="@r.Slug">
+                <div class="panel-head"><h2><i data-lucide="@r.Icon"></i> @r.Title</h2></div>
+                <div class="muted small">@r.Description</div>
+            </a>
+        </div>
+    }
+</div>

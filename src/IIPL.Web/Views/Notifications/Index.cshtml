@@ -1,0 +1,46 @@
+@model IReadOnlyList<IIPL.Application.Leave.NotificationDto>
+@using IIPL.Domain.Notifications
+@{
+    ViewData["Title"] = "Notifications";
+    ViewData["Subtitle"] = "Leave decisions, approvals waiting for you, holidays and birthdays";
+    var unreadOnly = (bool)ViewBag.UnreadOnly;
+}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <div class="btn-group" role="group" aria-label="Which notifications">
+        <a class="btn @(unreadOnly ? "btn-ghost" : "btn-primary")" asp-action="Index">All</a>
+        <a class="btn @(unreadOnly ? "btn-primary" : "btn-ghost")" asp-action="Index" asp-route-unread="true">Unread</a>
+    </div>
+    @if (Model.Any(n => !n.IsRead))
+    {
+        <form asp-action="ReadAll" method="post"><button class="btn btn-ghost" type="submit"><i data-lucide="check-check"></i> Mark all as read</button></form>
+    }
+</div>
+
+<div class="panel">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><i data-lucide="bell-off"></i><div>@(unreadOnly ? "You have read everything." : "No notifications yet.")</div></div>
+    }
+    else
+    {
+        <ul class="notify-list">
+            @foreach (var n in Model)
+            {
+                var icon = n.Category switch { NotificationCategory.Birthday => "cake", NotificationCategory.Holiday => "party-popper", _ => "calendar-check" };
+                <li class="@(n.IsRead ? "" : "unread")">
+                    <i data-lucide="@icon"></i>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@n.Title</div>
+                        <div class="small muted">@n.Body</div>
+                        <div class="faint small">@IndiaTime.Format(n.CreatedAtUtc)</div>
+                    </div>
+                    <form asp-action="Open" asp-route-id="@n.Id" method="post">
+                        <input type="hidden" name="link" value="@n.LinkUrl" />
+                        <button class="btn btn-ghost btn-sm" type="submit">@(string.IsNullOrEmpty(n.LinkUrl) ? (n.IsRead ? "Read" : "Mark read") : "Open")</button>
+                    </form>
+                </li>
+            }
+        </ul>
+    }
+</div>

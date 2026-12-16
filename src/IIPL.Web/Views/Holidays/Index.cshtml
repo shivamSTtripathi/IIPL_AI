@@ -1,0 +1,92 @@
+@model HolidaysModel
+@using IIPL.Web.Controllers
+@{
+    ViewData["Title"] = "Holidays & working days";
+    ViewData["Subtitle"] = "The holiday list and the working days it leaves in each month";
+    var canManage = await UserCtx.CanAsync(Permissions.Leave.ManageHolidays);
+    var inv = CultureInfo.InvariantCulture;
+    var w = Model.WorkingDays;
+    var months = CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
+    <div class="d-flex gap-2 align-items-center">
+        <a class="icon-btn" asp-action="Index" asp-route-year="@(Model.Year - 1)" aria-label="Previous year"><i data-lucide="chevron-left"></i></a>
+        <h2 class="h5 mb-0">@Model.Year</h2>
+        <a class="icon-btn" asp-action="Index" asp-route-year="@(Model.Year + 1)" aria-label="Next year"><i data-lucide="chevron-right"></i></a>
+    </div>
+    @if (w is not null)
+    {
+        <div class="faint small">Weekly off: @w.WeeklyOffDays · set in Leave settings</div>
+    }
+</div>
+
+@if (w is not null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg"><div class="kpi"><div class="kpi-label"><i data-lucide="calendar"></i>Calendar days</div><div class="kpi-value">@w.CalendarDays</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi info"><div class="kpi-label"><i data-lucide="sun"></i>Weekly offs</div><div class="kpi-value">@w.WeeklyOffs</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi warning"><div class="kpi-label"><i data-lucide="party-popper"></i>Holidays</div><div class="kpi-value">@w.Holidays</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi danger"><div class="kpi-label"><i data-lucide="calendar-x"></i>Non-working days</div><div class="kpi-value">@w.NonWorkingDays</div></div></div>
+        <div class="col-12 col-lg"><div class="kpi success"><div class="kpi-label"><i data-lucide="briefcase"></i>Working days</div><div class="kpi-value">@w.WorkingDays</div></div></div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="party-popper"></i> Holiday list @Model.Year</h2><span class="faint small">@Model.Holidays.Count holiday(s)</span></div>
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Date</th><th>Day</th><th>Holiday</th><th>Category</th><th>Applies to</th><th></th></tr></thead>
+                <tbody>
+                @if (Model.Holidays.Count == 0)
+                {
+                    <tr><td colspan="6" class="faint">No holidays are listed for @Model.Year yet.</td></tr>
+                }
+                @foreach (var h in Model.Holidays)
+                {
+                    <tr>
+                        <td class="text-nowrap">@h.Date.ToString("dd MMM yyyy", inv)</td>
+                        <td>@h.DayName</td>
+                        <td><strong>@h.Name</strong> @if (h.IsOptional) { <span class="pill pill-muted no-dot">Optional</span> }@if (!string.IsNullOrWhiteSpace(h.Description)) { <div class="faint small">@h.Description</div> }</td>
+                        <td>@h.Category</td>
+                        <td>@HolidaysController.ScopeLabel(h)</td>
+                        <td class="text-end text-nowrap">
+                            @if (canManage)
+                            {
+                                <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#holiday-@h.Id" aria-label="Edit"><i data-lucide="pencil"></i></button>
+                                <form asp-action="Delete" asp-route-id="@h.Id" asp-route-year="@Model.Year" method="post" class="d-inline" data-confirm="Delete the holiday @h.Name?">
+                                    <button class="btn btn-ghost btn-sm" type="submit" aria-label="Delete"><i data-lucide="trash-2"></i></button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                    @if (canManage) { <tr class="collapse" id="holiday-@h.Id"><td colspan="6"><partial name="_HolidayForm" model="(h, Model)" /></td></tr> }
+                }
+                </tbody>
+            </table></div>
+            @if (canManage) { <hr /><h3 class="h6 mb-3">Add a holiday</h3><partial name="_HolidayForm" model="((IIPL.Application.Leave.HolidayDto?)null, Model)" /> }
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="briefcase"></i> Working days by month</h2></div>
+            @if (w is null) { <div class="faint">Working days are not available.</div> }
+            else
+            {
+                <div class="table-wrap"><table class="table table-sm">
+                    <thead><tr><th>Month</th><th class="text-end">Off</th><th class="text-end">Holidays</th><th class="text-end">Working</th></tr></thead>
+                    <tbody>
+                    @foreach (var m in w.Months)
+                    {
+                        <tr><td>@months[m.Month - 1]</td><td class="text-end">@m.WeeklyOffDays</td><td class="text-end">@m.Holidays</td><td class="text-end fw-semibold">@m.WorkingDays</td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr><th>Total</th><th class="text-end">@w.WeeklyOffs</th><th class="text-end">@w.Holidays</th><th class="text-end">@w.WorkingDays</th></tr></tfoot>
+                </table></div>
+                <div class="faint small">A holiday that falls on a weekly off is counted once. Figures use organisation-wide holidays.</div>
+            }
+        </div>
+    </div>
+</div>

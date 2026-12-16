@@ -28,4 +28,24 @@ public static class LeaveFormat
     }
 
     public static string Half(DayHalf half) => half == DayHalf.FirstHalf ? "First half" : "Second half";
+
+    public static string Tier(LeaveRouteTier tier) => tier == LeaveRouteTier.Escalated ? "Super Admin" : "HR";
+
+    /// <summary>The base64 row version posted back by a form; null when missing or malformed (the service then rejects a stale decision).</summary>
+    public static byte[]? DecodeRowVersion(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        try
+        {
+            return Convert.FromBase64String(value);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 }

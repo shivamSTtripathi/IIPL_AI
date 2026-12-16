@@ -63,6 +63,8 @@ public static class DependencyInjection
         services.AddScoped<IIPL.Application.Leave.LeaveAttachmentStore>();
         services.AddScoped<IIPL.Application.Leave.ILeaveAttachmentService, IIPL.Application.Leave.LeaveAttachmentService>();
         services.AddScoped<IIPL.Application.Leave.ILeaveCalendarService, IIPL.Application.Leave.LeaveCalendarService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveLookupService, IIPL.Application.Leave.LeaveLookupService>();
+        services.AddScoped<IIPL.Application.Leave.ILeaveReportService, IIPL.Application.Leave.LeaveReportService>();
         return services;
     }
 }

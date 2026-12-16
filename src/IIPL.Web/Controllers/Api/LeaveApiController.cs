@@ -22,6 +22,11 @@ public sealed class LeaveApiController(ILeaveCalendarService calendar, ILeaveApp
     public async Task<IActionResult> Preview([FromBody] LeaveRequestInput input, CancellationToken ct) =>
         this.ToActionResult(await applications.PreviewAsync(input, null, ct));
 
+    /// <summary>Live preview for HR recording leave on an employee's behalf.</summary>
+    [HttpPost("preview-for/{employeeId:int}"), HasPermission(Permissions.Leave.RecordOnBehalf)]
+    public async Task<IActionResult> PreviewFor(int employeeId, [FromBody] LeaveRequestInput input, CancellationToken ct) =>
+        this.ToActionResult(await applications.PreviewAsync(input, employeeId, ct));
+
     /// <summary>Submits the application with an optional supporting document (multipart form).</summary>
     [HttpPost("apply"), HasPermission(Permissions.Leave.Apply), RequestSizeLimit(LeaveUploadLimits.MaxRequestBytes)]
     public async Task<IActionResult> Apply([FromForm] LeaveApplyForm form, CancellationToken ct)

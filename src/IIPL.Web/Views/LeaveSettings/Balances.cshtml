@@ -1,0 +1,135 @@
+@model LeaveBalancesModel
+@using IIPL.Domain.Leave
+@{
+    ViewData["Title"] = "Employee leave balances";
+    ViewData["Subtitle"] = "Balances, every change to them, and manual corrections";
+    var inv = CultureInfo.InvariantCulture;
+    var s = Model.Summary;
+    var canTypes = await UserCtx.CanAsync(Permissions.Leave.ManageTypes);
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    @if (canTypes) { <a class="btn btn-ghost btn-sm" asp-action="Index"><i data-lucide="arrow-left"></i> Leave settings</a> } else { <span></span> }
+    <form asp-action="Allocate" method="post" class="d-flex gap-2" data-confirm="Create or top up every employee's balances for @Model.Year from their policy?">
+        <input type="hidden" name="year" value="@Model.Year" />
+        <button class="btn btn-ghost btn-sm" type="submit"><i data-lucide="refresh-cw"></i> Allocate @Model.Year balances for everyone</button>
+    </form>
+</div>
+
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label" for="employeeId">Employee</label>
+            <select class="form-select" id="employeeId" name="employeeId" required>
+                <option value="">Choose an employee…</option>
+                @foreach (var e in Model.Employees) { <option value="@e.Id" selected="@(Model.EmployeeId == e.Id)">@e.Name (@e.Code, @e.Department)</option> }
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-2">
+            <label class="form-label" for="year">Year</label>
+            <select class="form-select" id="year" name="year">
+                @for (var y = Model.Today.Year + 1; y >= Model.Today.Year - 3; y--) { <option value="@y" selected="@(Model.Year == y)">@y</option> }
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-2"><button class="btn btn-primary w-100" type="submit">Show</button></div>
+    </form>
+</div>
+
+@if (s is not null)
+{
+    <div class="row g-4">
+        <div class="col-xl-8">
+            <div class="panel mb-4">
+                <div class="panel-head"><h2><i data-lucide="wallet"></i> @s.EmployeeName · @s.Year</h2><span class="faint small">Unpaid days taken: @s.UnpaidDaysTaken.ToString("0.#", inv)</span></div>
+                @if (s.Balances.Count == 0)
+                {
+                    <div class="faint">No balances for this year. Assign a policy with entitlements and allocate balances.</div>
+                }
+                else
+                {
+                    <div class="table-wrap"><table class="table">
+                        <thead><tr><th>Leave type</th><th class="text-end">Allocated</th><th class="text-end">Carried</th><th class="text-end">Adjusted</th><th class="text-end">Used</th><th class="text-end">Pending</th><th class="text-end">Remaining</th><th></th></tr></thead>
+                        <tbody>
+                        @foreach (var b in s.Balances)
+                        {
+                            <tr class="@(Model.LeaveTypeId == b.LeaveTypeId ? "table-active" : "")">
+                                <td><span class="d-inline-block me-1" style="width:9px;height:9px;border-radius:3px;background:@b.ColorHex"></span>@b.LeaveTypeName</td>
+                                <td class="text-end">@b.Allocated.ToString("0.##", inv)</td>
+                                <td class="text-end">@b.CarriedForward.ToString("0.##", inv)</td>
+                                <td class="text-end">@b.Adjusted.ToString("0.##", inv)</td>
+                                <td class="text-end">@b.Used.ToString("0.##", inv)</td>
+                                <td class="text-end">@b.Pending.ToString("0.##", inv)</td>
+                                <td class="text-end fw-semibold">@b.Remaining.ToString("0.##", inv)</td>
+                                <td class="text-end"><a class="btn btn-ghost btn-sm" asp-action="Balances" asp-route-employeeId="@Model.EmployeeId" asp-route-year="@Model.Year" asp-route-leaveTypeId="@b.LeaveTypeId">History</a></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table></div>
+                }
+            </div>
+
+            @if (Model.LeaveTypeId is not null)
+            {
+                <div class="panel">
+                    <div class="panel-head"><h2><i data-lucide="list"></i> Changes to @(s.Balances.FirstOrDefault(b => b.LeaveTypeId == Model.LeaveTypeId)?.LeaveTypeName)</h2></div>
+                    <div class="table-wrap"><table class="table table-sm">
+                        <thead><tr><th>When</th><th>Change</th><th class="text-end">Days</th><th>Application</th><th>Remarks</th></tr></thead>
+                        <tbody>
+                        @if (Model.Ledger.Count == 0) { <tr><td colspan="5" class="faint">No changes yet.</td></tr> }
+                        @foreach (var t in Model.Ledger)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@IndiaTime.Format(t.OccurredAtUtc)</td>
+                                <td>@t.Type</td>
+                                <td class="text-end">@t.Days.ToString("+0.##;-0.##;0", inv)</td>
+                                <td class="code small">@t.ApplicationNumber</td>
+                                <td>@t.Remarks</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table></div>
+                </div>
+            }
+        </div>
+        <div class="col-xl-4">
+            @if (s.Balances.Count > 0)
+            {
+                <div class="panel mb-4">
+                    <div class="panel-head"><h2><i data-lucide="sliders-horizontal"></i> Correct a balance</h2></div>
+                    <form asp-action="Adjust" method="post" class="d-grid gap-2" data-confirm="Change this balance? The change is recorded in the audit log.">
+                        <input type="hidden" name="employeeId" value="@Model.EmployeeId" />
+                        <input type="hidden" name="year" value="@Model.Year" />
+                        <label class="form-label mb-0" for="adj-type">Leave type</label>
+                        <select class="form-select" id="adj-type" name="leaveTypeId">
+                            @foreach (var b in s.Balances) { <option value="@b.LeaveTypeId" selected="@(Model.LeaveTypeId == b.LeaveTypeId)">@b.LeaveTypeName</option> }
+                        </select>
+                        <div class="d-flex gap-2">
+                            <select class="form-select" name="isCredit" aria-label="Add or remove">
+                                <option value="true">Add days</option>
+                                <option value="false">Remove days</option>
+                            </select>
+                            <input class="form-control" type="number" name="days" min="0.5" max="366" step="0.5" value="1" aria-label="Days" required />
+                        </div>
+                        <label class="form-label mb-0" for="adj-remarks">Reason <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="adj-remarks" name="remarks" rows="2" maxlength="500" required></textarea>
+                        <button class="btn btn-primary" type="submit">Save correction</button>
+                    </form>
+                </div>
+            }
+            <div class="panel">
+                <div class="panel-head"><h2><i data-lucide="scroll-text"></i> Assign a policy</h2></div>
+                <form asp-action="AssignPolicy" method="post" class="d-grid gap-2">
+                    <input type="hidden" name="employeeId" value="@Model.EmployeeId" />
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <select class="form-select" name="policyId" aria-label="Policy" required>
+                        @foreach (var p in Model.Policies) { <option value="@p.Id">@p.Name@(p.IsDefault ? " (default)" : "")</option> }
+                    </select>
+                    <label class="form-label mb-0" for="effective">Effective from</label>
+                    <input class="form-control" type="date" id="effective" name="effectiveFrom" value="@Model.Today.ToString("yyyy-MM-dd", inv)" required />
+                    <button class="btn btn-ghost" type="submit">Assign policy</button>
+                </form>
+            </div>
+        </div>
+    </div>
+}

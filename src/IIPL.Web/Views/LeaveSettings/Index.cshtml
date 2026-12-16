@@ -1,0 +1,116 @@
+@model LeaveSettingsModel
+@using IIPL.Domain.Scheduling
+@{
+    ViewData["Title"] = "Leave settings";
+    ViewData["Subtitle"] = "Leave types, policies and entitlements, and general leave rules";
+    var inv = CultureInfo.InvariantCulture;
+    var st = Model.Settings;
+    var canBalances = await UserCtx.CanAsync(Permissions.Leave.ManageBalances);
+    var days = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a class="btn btn-ghost btn-sm" href="#types"><i data-lucide="tags"></i> Leave types</a>
+    <a class="btn btn-ghost btn-sm" href="#policies"><i data-lucide="scroll-text"></i> Policies & entitlements</a>
+    <a class="btn btn-ghost btn-sm" href="#general"><i data-lucide="settings"></i> General</a>
+    <a class="btn btn-ghost btn-sm" asp-controller="Holidays" asp-action="Index"><i data-lucide="party-popper"></i> Holidays & working days</a>
+    @if (canBalances) { <a class="btn btn-ghost btn-sm" asp-action="Balances"><i data-lucide="wallet"></i> Employee balances</a> }
+</div>
+
+<div class="panel mb-4" id="types">
+    <div class="panel-head"><h2><i data-lucide="tags"></i> Leave types</h2><span class="faint small">Turned-off types cannot be applied for; past applications stay.</span></div>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Type</th><th>Code</th><th>Paid</th><th>Balance</th><th>Half days</th><th>Document</th><th>Notice</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var t in Model.Types)
+        {
+            var r = t.Rules;
+            <tr>
+                <td><span class="d-inline-block me-1" style="width:9px;height:9px;border-radius:3px;background:@t.ColorHex"></span><strong>@t.Name</strong></td>
+                <td class="code small">@t.Code</td>
+                <td>@(r.IsPaid ? "Yes" : "No")</td>
+                <td>@(r.TracksBalance ? (r.AllowNegativeBalance ? "Yes, can go negative" : "Yes") : "No")</td>
+                <td>@(r.AllowHalfDay ? "Yes" : "No")</td>
+                <td>@(r.RequiresAttachment ? "Always" : r.AttachmentRequiredAfterDays is { } n ? $"After {n} day(s)" : "Optional")</td>
+                <td>@(r.MinNoticeDays == 0 ? "None" : r.MinNoticeDays + " day(s)")</td>
+                <td>@if (t.IsActive) { <span class="pill pill-success">On</span> } else { <span class="pill pill-muted">Off</span> }</td>
+                <td class="text-end text-nowrap">
+                    <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#type-@t.Id" aria-label="Edit @t.Name"><i data-lucide="pencil"></i></button>
+                    <form asp-action="SetTypeActive" asp-route-id="@t.Id" asp-route-isActive="@(!t.IsActive)" method="post" class="d-inline">
+                        <button class="btn btn-ghost btn-sm" type="submit">@(t.IsActive ? "Turn off" : "Turn on")</button>
+                    </form>
+                </td>
+            </tr>
+            <tr class="collapse" id="type-@t.Id"><td colspan="9"><partial name="_TypeForm" model="t" /></td></tr>
+        }
+        </tbody>
+    </table></div>
+    <hr /><h3 class="h6 mb-3">Add a leave type</h3><partial name="_TypeForm" model="(IIPL.Application.Leave.LeaveTypeDto?)null" />
+</div>
+
+<div class="panel mb-4" id="policies">
+    <div class="panel-head"><h2><i data-lucide="scroll-text"></i> Policies & entitlements</h2><span class="faint small">Employees without their own policy follow the default.</span></div>
+    @foreach (var p in Model.Policies)
+    {
+        <div class="border rounded-3 p-3 mb-3">
+            <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+                <div>
+                    <strong>@p.Name</strong> @if (p.IsDefault) { <span class="pill pill-accent no-dot">Default</span> }
+                    <span class="faint small ms-2">@p.AssignedEmployees employee(s) assigned</span>
+                    <div class="faint small">
+                        @(p.Entitlements.Count == 0 ? "No entitlements yet." : string.Join(" · ", p.Entitlements.Select(e => $"{e.LeaveTypeName} {e.AnnualDays.ToString("0.#", inv)} days" + (e.MaxCarryForwardDays > 0 ? $" (carry {e.MaxCarryForwardDays.ToString("0.#", inv)})" : ""))))
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    @if (!p.IsDefault)
+                    {
+                        <form asp-action="SetDefaultPolicy" asp-route-id="@p.Id" method="post"><button class="btn btn-ghost btn-sm" type="submit">Make default</button></form>
+                    }
+                    <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#policy-@p.Id"><i data-lucide="pencil"></i> Edit</button>
+                </div>
+            </div>
+            <div class="collapse mt-3" id="policy-@p.Id"><partial name="_PolicyForm" model="((IIPL.Application.Leave.LeavePolicyDto?)p, Model.Types)" /></div>
+        </div>
+    }
+    <button class="btn btn-ghost btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#policy-new"><i data-lucide="plus"></i> Add a policy</button>
+    <div class="collapse mt-3" id="policy-new"><partial name="_PolicyForm" model="((IIPL.Application.Leave.LeavePolicyDto?)null, Model.Types)" /></div>
+    @if (canBalances)
+    {
+        <hr />
+        <form asp-action="Allocate" method="post" class="d-flex flex-wrap gap-2 align-items-end" data-confirm="Create or top up every employee's balances from their policy?">
+            <div><label class="form-label" for="alloc-year">Apply entitlements to balances for</label>
+                <select class="form-select" id="alloc-year" name="year">
+                    @for (var y = Model.Year - 1; y <= Model.Year + 1; y++) { <option value="@y" selected="@(y == Model.Year)">@y</option> }
+                </select></div>
+            <button class="btn btn-primary" type="submit"><i data-lucide="refresh-cw"></i> Allocate balances</button>
+            <div class="faint small">Safe to run again: balances are only topped up, never reduced, and used days are kept.</div>
+        </form>
+    }
+</div>
+
+<div class="panel" id="general">
+    <div class="panel-head"><h2><i data-lucide="settings"></i> General</h2></div>
+    <form asp-action="SaveSettings" method="post" class="row g-3">
+        <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(st.RowVersion)" />
+        <div class="col-12">
+            <div class="form-label">Organisation weekly off</div>
+            <div class="d-flex flex-wrap gap-3">
+                @foreach (var d in days)
+                {
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="off-@d" name="weeklyOff" value="@d" checked="@st.OrganizationWeeklyOffDays.Contains(d)" /><label class="form-check-label" for="off-@d">@d</label></div>
+                }
+            </div>
+            <div class="form-text">Used for the working-days count. An employee's own shift decides which of their days are off when they apply.</div>
+        </div>
+        <div class="col-sm-6 col-lg-3"><label class="form-label" for="prefix">Application number prefix</label><input class="form-control" id="prefix" name="applicationNumberPrefix" value="@st.ApplicationNumberPrefix" maxlength="8" pattern="[A-Za-z0-9]+" required /></div>
+        <div class="col-sm-6 col-lg-3"><label class="form-label" for="maxmb">Largest document (MB)</label><input class="form-control" type="number" min="1" max="25" id="maxmb" name="maxAttachmentSizeMb" value="@st.MaxAttachmentSizeMb" /></div>
+        <div class="col-sm-6 col-lg-3"><label class="form-label" for="ext">Allowed document types</label><input class="form-control" id="ext" name="allowedAttachmentExtensions" value="@st.AllowedAttachmentExtensions" maxlength="200" /></div>
+        <div class="col-sm-6 col-lg-3"><label class="form-label" for="remind">Remind about upcoming leave (days before)</label><input class="form-control" type="number" min="0" max="30" id="remind" name="upcomingLeaveReminderDays" value="@st.UpcomingLeaveReminderDays" /></div>
+        <div class="col-12 d-flex flex-wrap gap-4">
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="reserve" name="pendingReservesBalance" value="true" checked="@st.PendingReservesBalance" /><label class="form-check-label" for="reserve">Hold days from the balance while leave is pending</label></div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="bday" name="birthdayGreetingsEnabled" value="true" checked="@st.BirthdayGreetingsEnabled" /><label class="form-check-label" for="bday">Send birthday greetings</label></div>
+        </div>
+        <div class="col-12 text-end"><button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Save settings</button></div>
+    </form>
+</div>

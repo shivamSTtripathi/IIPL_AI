@@ -30,6 +30,11 @@
     // Leave, holiday & birthday management (self-service pages; approval, settings and reports follow in later phases).
     var canLeaveApply = await UserCtx.CanAsync(Permissions.Leave.Apply) && UserCtx.HasEmployeeProfile;
     var canLeaveCalendar = await UserCtx.CanAsync(Permissions.Leave.ViewCalendar);
+    var canLeaveApprovals = await UserCtx.CanAsync(Permissions.Leave.ViewAll) || await UserCtx.CanAsync(Permissions.Leave.ApproveStandard)
+        || await UserCtx.CanAsync(Permissions.Leave.ApproveEscalated);
+    var canLeaveSettings = await UserCtx.CanAsync(Permissions.Leave.ManageTypes);
+    var canLeaveBalances = await UserCtx.CanAsync(Permissions.Leave.ManageBalances);
+    var canLeaveReports = await UserCtx.CanAsync(Permissions.Leave.ViewReports);
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -44,6 +49,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     @await RenderSectionAsync("Styles", required: false)
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" />
     <script src="~/js/theme.js" asp-append-version="true"></script>
 </head>
 <body>
@@ -85,7 +91,7 @@
             {
                 <a class="nav-item @(Active("Field", "Manage") + Active("Field", "Create") + Active("Field", "Details"))" asp-controller="Field" asp-action="Manage"><i data-lucide="route"></i><span>Field assignments</span></a>
             }
-            @if (canLeaveApply || canLeaveCalendar)
+            @if (canLeaveApply || canLeaveCalendar || canLeaveApprovals || canLeaveSettings || canLeaveBalances || canLeaveReports)
             {
                 <div class="nav-label">Leave management</div>
                 @if (canLeaveApply)
@@ -97,6 +103,24 @@
                 @if (canLeaveCalendar)
                 {
                     <a class="nav-item @Active("Leave", "Calendar")" asp-controller="Leave" asp-action="Calendar"><i data-lucide="calendar-range"></i><span>Leave calendar</span></a>
+                    <a class="nav-item @Active("Holidays")" asp-controller="Holidays" asp-action="Index"><i data-lucide="party-popper"></i><span>Holidays &amp; working days</span></a>
+                    <a class="nav-item @Active("Leave", "Birthdays")" asp-controller="Leave" asp-action="Birthdays"><i data-lucide="cake"></i><span>Birthdays</span></a>
+                }
+                @if (canLeaveApprovals)
+                {
+                    <a class="nav-item @Active("LeaveApprovals")" asp-controller="LeaveApprovals" asp-action="Index"><i data-lucide="clipboard-check"></i><span>Leave approvals</span></a>
+                }
+                @if (canLeaveSettings)
+                {
+                    <a class="nav-item @Active("LeaveSettings", "Index")" asp-controller="LeaveSettings" asp-action="Index"><i data-lucide="settings-2"></i><span>Leave settings</span></a>
+                }
+                @if (canLeaveBalances)
+                {
+                    <a class="nav-item @Active("LeaveSettings", "Balances")" asp-controller="LeaveSettings" asp-action="Balances"><i data-lucide="wallet"></i><span>Leave balances</span></a>
+                }
+                @if (canLeaveReports)
+                {
+                    <a class="nav-item @Active("LeaveReports")" asp-controller="LeaveReports" asp-action="Index"><i data-lucide="file-bar-chart"></i><span>Leave reports</span></a>
                 }
             }
             @if (canProjects)
@@ -160,6 +184,16 @@
             <div class="topbar-actions">
                 <span class="clock d-none d-md-inline-flex" id="ist-clock" title="India Standard Time"><i data-lucide="clock"></i><span>--:--</span><small>IST</small></span>
                 <span class="live-dot d-none" id="live-indicator" title="Live updates connected"><span></span>Live</span>
+                <div class="dropdown" id="notify-bell">
+                    <button class="icon-btn notify-bell" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications">
+                        <i data-lucide="bell"></i><span class="notify-count d-none" id="notify-count">0</span>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end notify-menu">
+                        <div class="notify-head"><strong>Notifications</strong><button class="btn btn-ghost btn-sm" type="button" id="notify-read-all">Mark all read</button></div>
+                        <div class="notify-items" id="notify-items"><div class="faint small p-3">Loading…</div></div>
+                        <a class="notify-foot small" asp-controller="Notifications" asp-action="Index">See all notifications</a>
+                    </div>
+                </div>
                 <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle light or dark theme"><i data-lucide="sun-moon"></i></button>
                 <div class="dropdown">
                     <button class="user-chip" data-bs-toggle="dropdown" type="button" aria-expanded="false">
@@ -196,6 +230,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 @await RenderSectionAsync("Vendor", required: false)
 <script src="~/js/site.js" asp-append-version="true"></script>
+<script src="~/js/notifications.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

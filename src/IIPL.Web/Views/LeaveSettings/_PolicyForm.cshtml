@@ -1,0 +1,37 @@
+@model (IIPL.Application.Leave.LeavePolicyDto? Policy, IReadOnlyList<IIPL.Application.Leave.LeaveTypeDto> Types)
+@using IIPL.Domain.Leave
+@{
+    var p = Model.Policy;
+    var k = p?.Id.ToString(CultureInfo.InvariantCulture) ?? "new";
+    var inv = CultureInfo.InvariantCulture;
+    var types = Model.Types.Where(t => t.Rules.TracksBalance).ToList();
+}
+<form asp-action="SavePolicy" method="post" class="row g-2">
+    @if (p is not null) { <input type="hidden" name="id" value="@p.Id" /> }
+    <div class="col-md-4"><label class="form-label" for="pname-@k">Policy name</label><input class="form-control" id="pname-@k" name="name" value="@p?.Name" maxlength="100" required /></div>
+    <div class="col-md-5"><label class="form-label" for="pdesc-@k">Description</label><input class="form-control" id="pdesc-@k" name="description" value="@p?.Description" maxlength="500" /></div>
+    <div class="col-md-3 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="prorate-@k" name="prorateForNewJoiners" value="true" checked="@(p?.ProrateForNewJoiners ?? true)" /><label class="form-check-label" for="prorate-@k">Pro-rate for people who join mid-year</label></div></div>
+    <div class="col-12">
+        <div class="table-wrap"><table class="table table-sm mb-0">
+            <thead><tr><th>Include</th><th>Leave type</th><th>Days per year</th><th>Credited</th><th>Carry forward up to</th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < types.Count; i++)
+            {
+                var t = types[i];
+                var e = p?.Entitlements.FirstOrDefault(x => x.LeaveTypeId == t.Id);
+                <tr>
+                    <td><input class="form-check-input" type="checkbox" name="entitlements[@i].Include" value="true" checked="@(e is not null)" aria-label="Include @t.Name" /><input type="hidden" name="entitlements[@i].LeaveTypeId" value="@t.Id" /></td>
+                    <td>@t.Name</td>
+                    <td><input class="form-control form-control-sm" type="number" min="0" max="366" step="0.5" name="entitlements[@i].AnnualDays" value="@((e?.AnnualDays ?? 0).ToString("0.##", inv))" aria-label="@t.Name days per year" /></td>
+                    <td><select class="form-select form-select-sm" name="entitlements[@i].AccrualMethod" aria-label="@t.Name crediting">
+                        <option value="Upfront" selected="@(e?.AccrualMethod != AccrualMethod.Monthly)">All at the start of the year</option>
+                        <option value="Monthly" selected="@(e?.AccrualMethod == AccrualMethod.Monthly)">Month by month</option>
+                    </select></td>
+                    <td><input class="form-control form-control-sm" type="number" min="0" max="366" step="0.5" name="entitlements[@i].MaxCarryForwardDays" value="@((e?.MaxCarryForwardDays ?? 0).ToString("0.##", inv))" aria-label="@t.Name carry forward" /></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    </div>
+    <div class="col-12 text-end"><button class="btn btn-primary btn-sm" type="submit"><i data-lucide="save"></i> Save policy</button></div>
+</form>

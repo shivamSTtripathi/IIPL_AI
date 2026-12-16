@@ -17,6 +17,7 @@
                     <div class="col-sm-7"><label asp-for="Email" class="form-label">Work email</label><input asp-for="Email" class="form-control" type="email" /><div class="form-text">Also used as the sign-in name.</div></div>
                     <div class="col-sm-5"><label asp-for="Mobile" class="form-label">Mobile</label><input asp-for="Mobile" class="form-control" /></div>
                     <div class="col-sm-6"><label asp-for="DateOfJoining" class="form-label">Date of joining</label><input asp-for="DateOfJoining" class="form-control" type="date" /></div>
+                    <div class="col-sm-6"><label asp-for="DateOfBirth" class="form-label">Date of birth <span class="faint small">(optional)</span></label><input asp-for="DateOfBirth" class="form-control" type="date" min="1940-01-01" /><div class="form-text">Used for birthday greetings. Colleagues see only the day and month, never the year.</div></div>
                     <div class="col-sm-6">
                         <label asp-for="EmploymentType" class="form-label">Employment type</label>
                         <select asp-for="EmploymentType" class="form-select" asp-items="Html.GetEnumSelectList<IIPL.Domain.Organization.EmploymentType>()"></select>

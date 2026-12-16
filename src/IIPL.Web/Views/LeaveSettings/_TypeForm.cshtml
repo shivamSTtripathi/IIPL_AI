@@ -1,0 +1,28 @@
+@model IIPL.Application.Leave.LeaveTypeDto?
+@{
+    var t = Model;
+    var r = t?.Rules ?? new IIPL.Domain.Leave.LeaveTypeRules();
+    var k = t?.Id.ToString(CultureInfo.InvariantCulture) ?? "new";
+}
+<form asp-action="SaveType" method="post" class="row g-2">
+    @if (t is not null) { <input type="hidden" name="Id" value="@t.Id" /> }
+    <div class="col-sm-3 col-lg-2"><label class="form-label" for="code-@k">Code</label><input class="form-control" id="code-@k" name="Code" value="@t?.Code" maxlength="20" required /></div>
+    <div class="col-sm-5 col-lg-3"><label class="form-label" for="name-@k">Name</label><input class="form-control" id="name-@k" name="Name" value="@t?.Name" maxlength="100" required /></div>
+    <div class="col-sm-2 col-lg-1"><label class="form-label" for="color-@k">Colour</label><input class="form-control form-control-color w-100" type="color" id="color-@k" name="ColorHex" value="@(t?.ColorHex ?? "#3b82f6")" /></div>
+    <div class="col-sm-2 col-lg-1"><label class="form-label" for="order-@k">Order</label><input class="form-control" type="number" min="0" id="order-@k" name="DisplayOrder" value="@(t?.DisplayOrder ?? 0)" /></div>
+    <div class="col-lg-5"><label class="form-label" for="desc-@k">Description</label><input class="form-control" id="desc-@k" name="Description" value="@t?.Description" maxlength="500" /></div>
+    <div class="col-12 d-flex flex-wrap gap-3 mt-2">
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="paid-@k" name="IsPaid" value="true" checked="@r.IsPaid" /><label class="form-check-label" for="paid-@k">Paid</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="track-@k" name="TracksBalance" value="true" checked="@r.TracksBalance" /><label class="form-check-label" for="track-@k">Uses a balance</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="half-@k" name="AllowHalfDay" value="true" checked="@r.AllowHalfDay" /><label class="form-check-label" for="half-@k">Half days allowed</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="off-@k" name="ExcludeWeeklyOffs" value="true" checked="@r.ExcludeWeeklyOffs" /><label class="form-check-label" for="off-@k">Don't count weekly offs</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="hol-@k" name="ExcludeHolidays" value="true" checked="@r.ExcludeHolidays" /><label class="form-check-label" for="hol-@k">Don't count holidays</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="neg-@k" name="AllowNegativeBalance" value="true" checked="@r.AllowNegativeBalance" /><label class="form-check-label" for="neg-@k">Negative balance allowed</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="att-@k" name="RequiresAttachment" value="true" checked="@r.RequiresAttachment" /><label class="form-check-label" for="att-@k">Document always required</label></div>
+    </div>
+    <div class="col-sm-6 col-lg-3"><label class="form-label" for="attafter-@k">Document required after (days)</label><input class="form-control" type="number" min="0" step="1" id="attafter-@k" name="AttachmentRequiredAfterDays" value="@r.AttachmentRequiredAfterDays" placeholder="Never" /></div>
+    <div class="col-sm-6 col-lg-3"><label class="form-label" for="notice-@k">Notice needed (days)</label><input class="form-control" type="number" min="0" id="notice-@k" name="MinNoticeDays" value="@r.MinNoticeDays" /></div>
+    <div class="col-sm-6 col-lg-3"><label class="form-label" for="back-@k">Can start up to (days ago)</label><input class="form-control" type="number" min="0" id="back-@k" name="MaxBackdatedDays" value="@r.MaxBackdatedDays" /></div>
+    <div class="col-sm-6 col-lg-3"><label class="form-label" for="max-@k">Longest stretch (days)</label><input class="form-control" type="number" min="1" id="max-@k" name="MaxConsecutiveDays" value="@r.MaxConsecutiveDays" placeholder="No limit" /></div>
+    <div class="col-12 text-end"><button class="btn btn-primary btn-sm" type="submit"><i data-lucide="save"></i> Save leave type</button></div>
+</form>

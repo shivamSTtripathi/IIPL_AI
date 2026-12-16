@@ -1,0 +1,86 @@
+@model LeaveRecordModel
+@{
+    ViewData["Title"] = "Record leave for an employee";
+    ViewData["Subtitle"] = "For leave reported by phone or on paper. It still goes through approval.";
+    var rules = Model.AttachmentRules;
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="mb-4"><a class="btn btn-ghost btn-sm" asp-action="Index"><i data-lucide="arrow-left"></i> Leave approvals</a></div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="user-plus"></i> Leave details</h2></div>
+            <form asp-action="Record" method="post" enctype="multipart/form-data" id="record-form" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="employeeId">Employee <span class="text-danger">*</span></label>
+                    <select class="form-select" id="employeeId" name="employeeId" required>
+                        <option value="">Choose an employee…</option>
+                        @foreach (var e in Model.Employees)
+                        {
+                            <option value="@e.Id" selected="@(Model.EmployeeId == e.Id)">@e.Name (@e.Code, @e.Department)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="leaveTypeId">Leave type <span class="text-danger">*</span></label>
+                    <select class="form-select" id="leaveTypeId" name="LeaveTypeId" required>
+                        <option value="">Choose a leave type…</option>
+                        @foreach (var t in Model.LeaveTypes) { <option value="@t.Id" data-half="@(t.Rules.AllowHalfDay ? "1" : "0")">@t.Name</option> }
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label class="form-label" for="startDate">Start date <span class="text-danger">*</span></label>
+                    <input class="form-control" type="date" id="startDate" name="StartDate" required />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label class="form-label" for="startSession">Session</label>
+                    <select class="form-select" id="startSession" name="StartSession">
+                        <option value="FullDay">Full day</option><option value="FirstHalf">First half</option><option value="SecondHalf">Second half</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label class="form-label" for="endDate">End date <span class="text-danger">*</span></label>
+                    <input class="form-control" type="date" id="endDate" name="EndDate" required />
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <label class="form-label" for="endSession">Session</label>
+                    <select class="form-select" id="endSession" name="EndSession">
+                        <option value="FullDay">Full day</option><option value="FirstHalf">First half</option><option value="SecondHalf">Second half</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <div class="lv-total" id="record-total" aria-live="polite"><span class="faint small">Choose an employee, a leave type and dates to see the leave days.</span></div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="reason">Reason <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="reason" name="Reason" rows="3" maxlength="1000" required></textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="emergencyContact">Emergency contact</label>
+                    <input class="form-control" id="emergencyContact" name="EmergencyContact" maxlength="100" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="additionalRemarks">Remarks</label>
+                    <input class="form-control" id="additionalRemarks" name="AdditionalRemarks" maxlength="500" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="attachment">Supporting document</label>
+                    <input class="form-control" type="file" id="attachment" name="Attachment" accept="@rules.Accept" />
+                    <div class="form-text">Allowed: @string.Join(", ", rules.Extensions.Select(e => e.TrimStart('.').ToUpperInvariant())); up to @rules.MaxSizeMb MB.</div>
+                </div>
+                <div class="col-12 d-flex justify-content-end">
+                    <button class="btn btn-primary" type="submit"><i data-lucide="send"></i> Record leave</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="alert alert-info"><i data-lucide="info"></i><div>Notice-period and back-dating limits do not apply when HR records leave. Balance, overlap and approval rules still do. The employee is notified.</div></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/pages/leave-record.js" asp-append-version="true"></script>
+}

@@ -7,6 +7,7 @@ using IIPL.Application.Organization;
 using IIPL.Domain.Organization;
 using IIPL.Shared.Paging;
 using IIPL.Shared.Results;
+using IIPL.Shared.Time;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -31,12 +32,12 @@ public sealed record EmployeeDetailDto(
     DateOnly DateOfJoining, DateOnly? DateOfExit, EmploymentType EmploymentType, EmploymentStatus Status,
     int DepartmentId, string Department, int DesignationId, string Designation, int? BranchId, int? ManagerId, string? ManagerName,
     int ShiftId, int AttendancePolicyId, int? OfficeLocationId, int? UserId, string? UserName, bool? AccountActive, IReadOnlyList<string> Roles,
-    bool IsSampleData, byte[] RowVersion);
+    bool IsSampleData, byte[] RowVersion, DateOnly? DateOfBirth = null);
 
 public sealed record EmployeeInput(
     string FirstName, string? LastName, string Email, string? Mobile, DateOnly DateOfJoining, EmploymentType EmploymentType,
     int DepartmentId, int DesignationId, int? BranchId, int? ManagerId, int ShiftId, int AttendancePolicyId, int? OfficeLocationId,
-    byte[]? RowVersion = null);
+    byte[]? RowVersion = null, DateOnly? DateOfBirth = null, bool UpdateDateOfBirth = false);
 
 public sealed record CreateEmployeeInput(EmployeeInput Employee, string InitialPassword, IReadOnlyList<string> Roles);
 
@@ -60,6 +61,8 @@ public sealed class EmployeeInputValidator : AbstractValidator<EmployeeInput>
         RuleFor(x => x.DesignationId).GreaterThan(0).WithMessage("Select a designation.");
         RuleFor(x => x.ShiftId).GreaterThan(0).WithMessage("Select a shift.");
         RuleFor(x => x.AttendancePolicyId).GreaterThan(0).WithMessage("Select an attendance policy.");
+        RuleFor(x => x.DateOfBirth).GreaterThanOrEqualTo(Employee.MinDateOfBirth).When(x => x.DateOfBirth is not null)
+            .WithMessage("Date of birth must be on or after 01-01-1940.");
     }
 }
 
@@ -101,7 +104,8 @@ public sealed class EmployeeService(
     IAuditService audit,
     IValidator<EmployeeInput> employeeValidator,
     IValidator<CreateEmployeeInput> createValidator,
-    IOptions<EmployeeOptions> options) : IEmployeeService
+    IOptions<EmployeeOptions> options,
+    TimeProvider clock) : IEmployeeService
 {
     public async Task<Result<PagedResult<EmployeeListItem>>> ListAsync(EmployeeFilter filter, CancellationToken cancellationToken = default)
     {
@@ -169,7 +173,7 @@ public sealed class EmployeeService(
         var account = e.UserId is { } uid ? await identity.GetAccountAsync(uid, cancellationToken) : null;
         return new EmployeeDetailDto(e.Id, e.EmployeeCode, e.FirstName, e.LastName, e.Email, e.Mobile, e.EmergencyContact, e.DateOfJoining, e.DateOfExit,
             e.EmploymentType, e.Status, e.DepartmentId, e.Department!.Name, e.DesignationId, e.Designation!.Name, e.BranchId, e.ManagerId, e.Manager?.FullName,
-            e.ShiftId, e.AttendancePolicyId, e.OfficeLocationId, e.UserId, account?.UserName, account?.IsActive, account?.Roles ?? [], e.IsSampleData, e.RowVersion);
+            e.ShiftId, e.AttendancePolicyId, e.OfficeLocationId, e.UserId, account?.UserName, account?.IsActive, account?.Roles ?? [], e.IsSampleData, e.RowVersion, e.DateOfBirth);
     }
 
     public async Task<Result<int>> CreateAsync(CreateEmployeeInput input, CancellationToken cancellationToken = default)
@@ -177,6 +181,11 @@ public sealed class EmployeeService(
         if (await createValidator.ValidateToErrorAsync(input, cancellationToken) is { } invalid)
         {
             return invalid;
+        }
+
+        if (FutureBirthDate(input.Employee.DateOfBirth) is { } badBirthDate)
+        {
+            return badBirthDate;
         }
 
         if (await CheckRoleGrantAsync(input.Roles, cancellationToken) is { } roleError)
@@ -206,6 +215,11 @@ public sealed class EmployeeService(
                 var employee = new Employee(code, e.FirstName, e.LastName ?? string.Empty, email, e.Mobile, e.DateOfJoining, e.DepartmentId, e.DesignationId,
                     e.BranchId, e.EmploymentType, e.ShiftId, e.AttendancePolicyId, e.OfficeLocationId);
                 employee.SetManager(e.ManagerId);
+                if (e.DateOfBirth is not null)
+                {
+                    employee.SetDateOfBirth(e.DateOfBirth, IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime));
+                }
+
                 db.Employees.Add(employee);
                 await db.SaveChangesAsync(ct);
 
@@ -232,6 +246,11 @@ public sealed class EmployeeService(
         }
     }
 
+    private Error? FutureBirthDate(DateOnly? dateOfBirth) =>
+        dateOfBirth is { } dob && dob >= IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime)
+            ? Error.Validation("Employee.DateOfBirth", "Date of birth must be in the past.")
+            : null;
+
     private sealed class AccountCreationException(Error error) : Exception(error.Message)
     {
         public Error Error { get; } = error;
@@ -242,6 +261,11 @@ public sealed class EmployeeService(
         if (await employeeValidator.ValidateToErrorAsync(input, cancellationToken) is { } invalid)
         {
             return invalid;
+        }
+
+        if (input.UpdateDateOfBirth && FutureBirthDate(input.DateOfBirth) is { } badBirthDate)
+        {
+            return badBirthDate;
         }
 
         var employee = await db.Employees.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
@@ -271,6 +295,12 @@ public sealed class EmployeeService(
         employee.Assign(input.DepartmentId, input.DesignationId, input.BranchId, input.ShiftId, input.AttendancePolicyId, input.OfficeLocationId);
         employee.SetManager(input.ManagerId);
         audit.Add("Employee.Updated", nameof(Employee), Id(id), old, Snapshot(employee));
+        if (input.UpdateDateOfBirth && input.DateOfBirth != employee.DateOfBirth)
+        {
+            // Only callers that send the field (the web form) change it; the value itself is personal data and stays out of the audit log.
+            employee.SetDateOfBirth(input.DateOfBirth, IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime));
+            audit.Add("Employee.DateOfBirthChanged", nameof(Employee), Id(id), newValues: new { HasDateOfBirth = input.DateOfBirth is not null });
+        }
 
         try
         {

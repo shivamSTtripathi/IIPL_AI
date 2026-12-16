@@ -1,0 +1,90 @@
+@model LeaveReportPageModel
+@using IIPL.Application.Leave
+@using IIPL.Application.ProjectReports
+@using IIPL.Domain.Leave
+@{
+    var d = Model.Definition;
+    var f = Model.Filter;
+    var t = Model.Table;
+    ViewData["Title"] = d.Title;
+    ViewData["Subtitle"] = d.Description;
+    var inv = CultureInfo.InvariantCulture;
+    var byPeriod = d.Kind is LeaveReportKind.Register or LeaveReportKind.DepartmentSummary;
+    var from = f.From ?? new DateOnly(Model.Today.Year, Model.Today.Month, 1);
+    var to = f.To ?? from.AddMonths(1).AddDays(-1);
+    var year = f.Year ?? Model.Today.Year;
+    var query = Context.Request.QueryString.Value ?? "";
+}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <a class="btn btn-ghost btn-sm" asp-action="Index"><i data-lucide="arrow-left"></i> Leave reports</a>
+    @if (t is not null)
+    {
+        <div class="d-flex gap-2">
+            <a class="btn btn-primary btn-sm" href="/LeaveReports/Export/@d.Slug@query"><i data-lucide="file-spreadsheet"></i> Excel</a>
+            <a class="btn btn-ghost btn-sm" href="/LeaveReports/Export/@d.Slug@(string.IsNullOrEmpty(query) ? "?" : query + "&")format=csv"><i data-lucide="file-text"></i> CSV</a>
+        </div>
+    }
+</div>
+
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        @if (byPeriod)
+        {
+            <div class="col-sm-6 col-md-2"><label class="form-label" for="from">From</label><input class="form-control" type="date" id="from" name="from" value="@from.ToString("yyyy-MM-dd", inv)" /></div>
+            <div class="col-sm-6 col-md-2"><label class="form-label" for="to">To</label><input class="form-control" type="date" id="to" name="to" value="@to.ToString("yyyy-MM-dd", inv)" /></div>
+        }
+        else
+        {
+            <div class="col-sm-6 col-md-2"><label class="form-label" for="year">Year</label>
+                <select class="form-select" id="year" name="year">
+                    @for (var y = Model.Today.Year + 1; y >= Model.Today.Year - 4; y--) { <option value="@y" selected="@(y == year)">@y</option> }
+                </select></div>
+        }
+        @if (d.Kind != LeaveReportKind.Holidays)
+        {
+            <div class="col-sm-6 col-md-3"><label class="form-label" for="departmentId">Department</label>
+                <select class="form-select" id="departmentId" name="departmentId"><option value="">All</option>
+                    @foreach (var x in Model.Departments) { <option value="@x.Id" selected="@(f.DepartmentId == x.Id)">@x.Name</option> }
+                </select></div>
+            <div class="col-sm-6 col-md-2"><label class="form-label" for="leaveTypeId">Leave type</label>
+                <select class="form-select" id="leaveTypeId" name="leaveTypeId"><option value="">All</option>
+                    @foreach (var x in Model.LeaveTypes) { <option value="@x.Id" selected="@(f.LeaveTypeId == x.Id)">@x.Name</option> }
+                </select></div>
+        }
+        @if (d.Kind == LeaveReportKind.Register)
+        {
+            <div class="col-sm-6 col-md-2"><label class="form-label" for="status">Status</label>
+                <select class="form-select" id="status" name="status"><option value="">All</option>
+                    @foreach (var s in Enum.GetValues<LeaveStatus>()) { <option value="@s" selected="@(f.Status == s)">@s</option> }
+                </select></div>
+        }
+        <div class="col-sm-6 col-md-1"><button class="btn btn-ghost w-100" type="submit">Show</button></div>
+    </form>
+</div>
+
+@if (t is not null)
+{
+    <div class="panel">
+        <div class="panel-head"><h2><i data-lucide="@d.Icon"></i> @t.Title</h2><span class="faint small">@t.Rows.Count row(s) · @string.Join(" · ", t.FilterSummary)</span></div>
+        <div class="table-wrap"><table class="table table-sm">
+            <thead><tr>@foreach (var c in t.Columns) { <th class="@(c.Kind == ReportValueKind.Count ? "text-end" : "")">@c.Header</th> }</tr></thead>
+            <tbody>
+            @if (t.Rows.Count == 0) { <tr><td colspan="@t.Columns.Count" class="faint">Nothing to show for these filters.</td></tr> }
+            @foreach (var row in t.Rows)
+            {
+                <tr>
+                    @for (var i = 0; i < t.Columns.Count; i++)
+                    {
+                        <td class="@(t.Columns[i].Kind == ReportValueKind.Count ? "text-end" : "")">@ReportFormat.Display(i < row.Count ? row[i] : null, t.Columns[i].Kind)</td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        @if (t.Notes.Count > 0)
+        {
+            <ul class="faint small mt-3 mb-0">@foreach (var n in t.Notes) { <li>@n</li> }</ul>
+        }
+    </div>
+}

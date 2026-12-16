@@ -106,7 +106,7 @@ public sealed class LeaveController(
     [HttpPost, HasPermission(Permissions.Leave.Apply)]
     public async Task<IActionResult> Cancel(int id, string? remarks, string? rowVersion, CancellationToken ct)
     {
-        var result = await applications.CancelOwnAsync(new LeaveDecisionInput(id, remarks, DecodeRowVersion(rowVersion)), ct);
+        var result = await applications.CancelOwnAsync(new LeaveDecisionInput(id, remarks, LeaveFormat.DecodeRowVersion(rowVersion)), ct);
         if (result.IsSuccess)
         {
             TempData["Success"] = "Your leave application was withdrawn. Any reserved days were returned to your balance.";
@@ -163,21 +163,14 @@ public sealed class LeaveController(
     [HasPermission(Permissions.Leave.ViewCalendar)]
     public IActionResult Calendar() => View();
 
-    private static byte[]? DecodeRowVersion(string? value)
+    /// <summary>Today's birthdays and the next twelve months. Only names and day/month are shown, never the year of birth.</summary>
+    [HasPermission(Permissions.Leave.ViewCalendar)]
+    public async Task<IActionResult> Birthdays(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        try
-        {
-            return Convert.FromBase64String(value);
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
+        var today = Today;
+        var list = await birthdays.ListAsync(today, today.AddDays(364), ct);
+        var greetings = await birthdays.GetTodayGreetingsAsync(ct);
+        return View(new BirthdaysModel(list.IsSuccess ? list.Value : [], greetings.IsSuccess ? greetings.Value : [], today));
     }
 }
 

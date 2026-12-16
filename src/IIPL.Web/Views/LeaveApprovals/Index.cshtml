@@ -1,0 +1,104 @@
+@model LeaveApprovalsModel
+@using IIPL.Domain.Leave
+@{
+    ViewData["Title"] = "Leave approvals";
+    ViewData["Subtitle"] = Model.ShowAll ? "Every leave application you can see" : "Leave applications waiting for your decision";
+    var inv = CultureInfo.InvariantCulture;
+    var f = Model.Filter;
+    var s = Model.Summary;
+    var canRecord = await UserCtx.CanAsync(Permissions.Leave.RecordOnBehalf);
+    var view = Model.ShowAll ? "all" : "queue";
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+@if (s is not null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg"><div class="kpi warning"><div class="kpi-label"><i data-lucide="inbox"></i>Waiting for me</div><div class="kpi-value">@s.PendingForMe</div><div class="kpi-sub">pending decisions</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi"><div class="kpi-label"><i data-lucide="hourglass"></i>Pending</div><div class="kpi-value">@s.Pending</div><div class="kpi-sub">all pending</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi success"><div class="kpi-label"><i data-lucide="check-circle-2"></i>Approved</div><div class="kpi-value">@s.Approved</div><div class="kpi-sub">all time</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi danger"><div class="kpi-label"><i data-lucide="x-circle"></i>Rejected</div><div class="kpi-value">@s.Rejected</div><div class="kpi-sub">all time</div></div></div>
+        <div class="col-6 col-lg"><div class="kpi info"><div class="kpi-label"><i data-lucide="plane"></i>On leave today</div><div class="kpi-value">@s.OnLeaveToday</div><div class="kpi-sub">@s.UpcomingApproved upcoming</div></div></div>
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+    <div class="btn-group" role="group" aria-label="Which applications">
+        <a class="btn @(Model.ShowAll ? "btn-ghost" : "btn-primary")" asp-action="Index"><i data-lucide="inbox"></i> Waiting for me</a>
+        <a class="btn @(Model.ShowAll ? "btn-primary" : "btn-ghost")" asp-action="Index" asp-route-view="all"><i data-lucide="list"></i> All applications</a>
+    </div>
+    @if (canRecord) { <a class="btn btn-ghost" asp-action="Record"><i data-lucide="user-plus"></i> Record leave for an employee</a> }
+</div>
+
+<div class="panel mb-4 py-3">
+    <form method="get" class="row g-2 align-items-end">
+        <input type="hidden" name="view" value="@view" />
+        <div class="col-md-3">
+            <label class="form-label" for="search">Employee or number</label>
+            <input class="form-control" id="search" name="search" value="@f.Search" placeholder="Name, code or LV-…" />
+        </div>
+        <div class="col-sm-6 col-md-2">
+            <label class="form-label" for="departmentId">Department</label>
+            <select class="form-select" id="departmentId" name="departmentId">
+                <option value="">All</option>
+                @foreach (var d in Model.Departments) { <option value="@d.Id" selected="@(f.DepartmentId == d.Id)">@d.Name</option> }
+            </select>
+        </div>
+        <div class="col-sm-6 col-md-2">
+            <label class="form-label" for="leaveTypeId">Leave type</label>
+            <select class="form-select" id="leaveTypeId" name="leaveTypeId">
+                <option value="">All</option>
+                @foreach (var t in Model.LeaveTypes) { <option value="@t.Id" selected="@(f.LeaveTypeId == t.Id)">@t.Name</option> }
+            </select>
+        </div>
+        @if (Model.ShowAll)
+        {
+            <div class="col-sm-4 col-md-1">
+                <label class="form-label" for="status">Status</label>
+                <select class="form-select" id="status" name="status">
+                    <option value="">All</option>
+                    @foreach (var st in Enum.GetValues<LeaveStatus>()) { <option value="@st" selected="@(f.Status == st)">@st</option> }
+                </select>
+            </div>
+        }
+        <div class="col-sm-4 col-md-@(Model.ShowAll ? "1" : "2")">
+            <label class="form-label" for="from">From</label>
+            <input class="form-control" type="date" id="from" name="from" value="@f.From?.ToString("yyyy-MM-dd", inv)" />
+        </div>
+        <div class="col-sm-4 col-md-@(Model.ShowAll ? "1" : "2")">
+            <label class="form-label" for="to">To</label>
+            <input class="form-control" type="date" id="to" name="to" value="@f.To?.ToString("yyyy-MM-dd", inv)" />
+        </div>
+        <div class="col-md-1"><button class="btn btn-ghost w-100" type="submit" aria-label="Filter"><i data-lucide="filter"></i></button></div>
+    </form>
+</div>
+
+<div class="panel">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Application</th><th>Employee</th><th>Leave type</th><th>Dates</th><th class="text-end">Days</th><th>Applied on</th><th>Approver</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @if (Model.Applications.Items.Count == 0)
+        {
+            <tr><td colspan="9" class="faint">@(Model.ShowAll ? "No leave applications match these filters." : "Nothing is waiting for your decision.")</td></tr>
+        }
+        @foreach (var a in Model.Applications.Items)
+        {
+            <tr>
+                <td class="code small text-nowrap">@a.ApplicationNumber</td>
+                <td><div class="fw-semibold">@a.EmployeeName</div><div class="faint small">@a.EmployeeCode · @a.Department</div></td>
+                <td><span class="d-inline-block me-1" style="width:9px;height:9px;border-radius:3px;background:@a.ColorHex"></span>@a.LeaveTypeName</td>
+                <td>@LeaveFormat.Range(a.StartDate, a.StartSession, a.EndDate, a.EndSession)</td>
+                <td class="text-end">@a.ChargeableDays.ToString("0.#", inv)</td>
+                <td class="text-nowrap">@IndiaTime.Format(a.SubmittedAtUtc, "dd-MM-yyyy")</td>
+                <td>@LeaveFormat.Tier(a.RouteTier)</td>
+                <td><partial name="_LeaveStatusPill" model="a.Status" /></td>
+                <td class="text-end text-nowrap">
+                    @if (a.AttachmentCount > 0) { <i data-lucide="paperclip" class="faint" title="@a.AttachmentCount document(s)"></i> }
+                    <a class="btn @(a.Status == LeaveStatus.Pending && !Model.ShowAll ? "btn-primary" : "btn-ghost") btn-sm" asp-action="Details" asp-route-id="@a.Id">@(a.Status == LeaveStatus.Pending && !Model.ShowAll ? "Review" : "View")</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Pager" model="@(new PagerModel(Model.Applications.Page, Model.Applications.TotalPages, Context.Request.Query))" />
+</div>

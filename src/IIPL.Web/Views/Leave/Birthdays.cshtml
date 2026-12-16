@@ -1,0 +1,68 @@
+@model BirthdaysModel
+@{
+    ViewData["Title"] = "Birthdays";
+    ViewData["Subtitle"] = "Celebrate your colleagues. Only the day and month are shown.";
+    var inv = CultureInfo.InvariantCulture;
+    var next30 = Model.Upcoming.Where(b => !b.IsToday && b.CelebrationDate <= Model.Date.AddDays(30)).ToList();
+    var byMonth = Model.Upcoming.Where(b => !b.IsToday).GroupBy(b => new { b.CelebrationDate.Year, b.CelebrationDate.Month }).ToList();
+}
+@section Styles { <link rel="stylesheet" href="~/css/leave.css" asp-append-version="true" /> }
+
+<div class="panel mb-4">
+    <div class="panel-head"><h2><i data-lucide="cake"></i> Today, @Model.Date.ToString("dd MMMM", inv)</h2></div>
+    @if (Model.Today.Count == 0)
+    {
+        <div class="faint">No birthdays today.</div>
+    }
+    else
+    {
+        <div class="lv-birthday-banner" role="status">
+            @foreach (var g in Model.Today) { <div>@g.Message</div> }
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-4">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="calendar-heart"></i> Next 30 days</h2></div>
+            @if (next30.Count == 0) { <div class="faint">No birthdays in the next 30 days.</div> }
+            else
+            {
+                <ul class="lv-list">
+                    @foreach (var b in next30)
+                    {
+                        var inDays = b.CelebrationDate.DayNumber - Model.Date.DayNumber;
+                        <li>
+                            <div><span class="fw-semibold">@b.Name</span><div class="faint small">@b.Department</div></div>
+                            <div class="text-end"><div>@b.CelebrationDate.ToString("ddd, dd MMM", inv)</div><div class="faint small">@(inDays == 1 ? "tomorrow" : $"in {inDays} days")</div></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+    <div class="col-xl-8">
+        <div class="panel">
+            <div class="panel-head"><h2><i data-lucide="calendar-range"></i> The year ahead</h2><span class="faint small">@Model.Upcoming.Count birthday(s)</span></div>
+            @if (byMonth.Count == 0)
+            {
+                <div class="empty-state"><i data-lucide="cake"></i><div>No birthdays are recorded yet. HR adds dates of birth on the employee form.</div></div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var m in byMonth)
+                    {
+                        <div class="col-md-6 col-xxl-4">
+                            <h3 class="h6 mb-2">@(new DateOnly(m.Key.Year, m.Key.Month, 1).ToString("MMMM yyyy", inv))</h3>
+                            <ul class="lv-list">
+                                @foreach (var b in m) { <li><span>@b.Name <span class="faint small">· @b.Department</span></span><span class="faint">@b.CelebrationDate.ToString("dd MMM", inv)</span></li> }
+                            </ul>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>

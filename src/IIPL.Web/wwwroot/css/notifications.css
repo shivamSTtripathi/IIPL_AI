@@ -1,0 +1,17 @@
+/* Notifications bell and list (leave module, Phase 7). Uses the existing theme variables only. */
+.notify-bell { position: relative; }
+.notify-count {
+    position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+    background: var(--danger); color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
+}
+.notify-menu { width: min(360px, calc(100vw - 24px)); padding: 0; overflow: hidden; }
+.notify-menu .notify-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.notify-menu .notify-items { max-height: 360px; overflow-y: auto; }
+.notify-menu .notify-foot { display: block; padding: 9px 14px; border-top: 1px solid var(--border); text-align: center; }
+.notify-list { list-style: none; margin: 0; padding: 0; }
+.notify-list li, .notify-menu .notify-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.notify-list li:last-child { border-bottom: 0; }
+.notify-menu .notify-item { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; }
+.notify-menu .notify-item:hover { background: var(--surface-2); }
+.notify-list li.unread, .notify-menu .notify-item.unread { background: var(--accent-soft); }
+.notify-list svg, .notify-menu .notify-item svg { flex: 0 0 auto; width: 18px; height: 18px; margin-top: 2px; color: var(--accent); }

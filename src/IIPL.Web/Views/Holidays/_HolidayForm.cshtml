@@ -1,0 +1,42 @@
+@model (IIPL.Application.Leave.HolidayDto? Holiday, HolidaysModel Page)
+@using IIPL.Domain.Leave
+@using IIPL.Web.Controllers
+@{
+    var h = Model.Holiday;
+    var p = Model.Page;
+    var key = h?.Id.ToString(CultureInfo.InvariantCulture) ?? "new";
+    var scope = h is null ? "" : HolidaysController.ScopeValue(h);
+}
+<form asp-action="Save" method="post" class="row g-2 align-items-end">
+    @if (h is not null) { <input type="hidden" name="id" value="@h.Id" /> }
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label" for="date-@key">Date</label>
+        <input class="form-control" type="date" id="date-@key" name="date" value="@(h?.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? $"{p.Year}-01-01")" required />
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <label class="form-label" for="name-@key">Holiday name</label>
+        <input class="form-control" id="name-@key" name="name" value="@h?.Name" maxlength="150" required />
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label" for="category-@key">Category</label>
+        <select class="form-select" id="category-@key" name="category">
+            @foreach (var c in Enum.GetValues<HolidayCategory>()) { <option value="@c" selected="@(h?.Category == c)">@c</option> }
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+        <label class="form-label" for="scope-@key">Applies to</label>
+        <select class="form-select" id="scope-@key" name="scope">
+            <option value="">Everyone</option>
+            @foreach (var b in p.Branches) { <option value="b:@b.Id" selected="@(scope == "b:" + b.Id)">Branch: @b.Name</option> }
+            @foreach (var d in p.Departments) { <option value="d:@d.Id" selected="@(scope == "d:" + d.Id)">Department: @d.Name</option> }
+        </select>
+    </div>
+    <div class="col-sm-8 col-lg-2">
+        <label class="form-label" for="description-@key">Description</label>
+        <input class="form-control" id="description-@key" name="description" value="@h?.Description" maxlength="500" />
+    </div>
+    <div class="col-sm-4 col-lg-1">
+        <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="optional-@key" name="isOptional" value="true" checked="@(h?.IsOptional == true)" /><label class="form-check-label small" for="optional-@key">Optional</label></div>
+    </div>
+    <div class="col-12 text-end"><button class="btn btn-primary btn-sm" type="submit"><i data-lucide="save"></i> Save holiday</button></div>
+</form>
