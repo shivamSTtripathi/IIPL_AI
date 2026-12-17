@@ -4,6 +4,7 @@ using FluentValidation;
 using IIPL.Application.Abstractions;
 using IIPL.Application.Authorization;
 using IIPL.Application.Common;
+using IIPL.Application.Field;
 using IIPL.Domain.Attendance;
 using IIPL.Domain.Common;
 using IIPL.Domain.Organization;
@@ -84,6 +85,7 @@ public sealed class AttendanceService(
             return AttendanceErrors.OffDayNotAllowed;
         }
 
+        await ResetMissedPunchOutAsync(employeeId, date, cancellationToken);
         var openRecord = await AttendanceRecorder.FindOpenSessionAsync(db, employeeId, cancellationToken);
         if (openRecord is not null)
         {
@@ -196,13 +198,14 @@ public sealed class AttendanceService(
         }
 
         var (employee, shift, policy) = context.Value;
+        var now = clock.GetUtcNow().UtcDateTime;
+        await ResetMissedPunchOutAsync(employeeId, IndiaTime.DateOf(now), cancellationToken);
         var record = await AttendanceRecorder.FindOpenSessionAsync(db, employeeId, cancellationToken);
         if (record is null)
         {
             return AttendanceErrors.NotCheckedIn;
         }
 
-        var now = clock.GetUtcNow().UtcDateTime;
         if ((now - record.OpenSessionStartUtc!.Value).TotalMinutes < policy.MinMinutesBetweenCheckInAndOut)
         {
             return AttendanceErrors.TooSoon(policy.MinMinutesBetweenCheckInAndOut);
@@ -214,6 +217,25 @@ public sealed class AttendanceService(
             .FirstAsync(cancellationToken);
 
         var position = ToPoint(request.Latitude, request.Longitude);
+
+        // While the field visit that opened this session is still in progress, punching out follows the field visit
+        // rule: only within 150 m of the visit location.
+        if (lastCheckIn is { Method: AttendanceMethod.Field, FieldVisitId: { } visitId })
+        {
+            var openVisitAssignment = await db.FieldVisits.AsNoTracking()
+                .Where(v => v.Id == visitId && v.CheckOutUtc == null)
+                .Join(db.FieldAssignments.AsNoTracking(), v => v.FieldAssignmentId, a => a.Id, (_, a) => a)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (openVisitAssignment is not null && FieldPunchRule.Check(openVisitAssignment, position) is { } fieldError)
+            {
+                await audit.WriteAsync("Attendance.CheckOutRejected", nameof(Employee), employeeId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    newValues: new { Reason = position is null ? "NoLocation" : "OutsideVisitLocation", FieldAssignmentId = openVisitAssignment.Id,
+                        DistanceMeters = position is { } p ? openVisitAssignment.DistanceFromDestination(p) : null, request.AccuracyMeters },
+                    cancellationToken: cancellationToken);
+                return fieldError;
+            }
+        }
+
         GeofenceAssessment assessment;
         int? officeId = null;
         if (lastCheckIn.Method == AttendanceMethod.OfficeGps && employee.OfficeLocation is { } office)
@@ -265,7 +287,8 @@ public sealed class AttendanceService(
         var now = clock.GetUtcNow().UtcDateTime;
         var today = IndiaTime.DateOf(now);
 
-        // An open session from a previous day (e.g. after midnight) is still the current session.
+        // A session left open from an earlier day is closed at midnight (IST), so today starts clean.
+        await ResetMissedPunchOutAsync(employeeId, today, cancellationToken);
         var record = await db.AttendanceRecords.AsNoTracking()
             .Where(r => r.EmployeeId == employeeId && (r.AttendanceDate == today || (r.OpenSessionStartUtc != null && !r.IsClosed)))
             .OrderByDescending(r => r.OpenSessionStartUtc != null)
@@ -298,7 +321,8 @@ public sealed class AttendanceService(
             office,
             !await HasCurrentConsentAsync(employeeId, cancellationToken),
             LocationConsent.CurrentNoticeVersion,
-            events.Select(e => ToDto(e, includeLocation: true)).ToList());
+            events.Select(e => ToDto(e, includeLocation: true)).ToList(),
+            TotalInOutMinutes(events));
     }
 
     public async Task<Result<IReadOnlyList<AttendanceDayDto>>> GetMyHistoryAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
@@ -437,6 +461,37 @@ public sealed class AttendanceService(
         }
 
         return new EmployeeContext(employee, shift, policy);
+    }
+
+    /// <summary>Closes a session left open from an earlier day (midnight reset) and saves it.</summary>
+    private async Task ResetMissedPunchOutAsync(int employeeId, DateOnly today, CancellationToken cancellationToken)
+    {
+        if (await AttendanceRecorder.CloseStaleSessionAsync(db, employeeId, today, cancellationToken))
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Closed a session left open from an earlier day for employee {EmployeeId} (midnight reset)", employeeId);
+        }
+    }
+
+    /// <summary>Sum of every completed punch-in to punch-out pair of the day, in whole minutes (no break rule applied).</summary>
+    internal static int TotalInOutMinutes(IEnumerable<AttendanceEvent> events)
+    {
+        var total = TimeSpan.Zero;
+        DateTime? openStart = null;
+        foreach (var e in events.OrderBy(x => x.OccurredAtUtc))
+        {
+            if (e.EventType == AttendanceEventType.CheckIn)
+            {
+                openStart ??= e.OccurredAtUtc;
+            }
+            else if (e.EventType == AttendanceEventType.CheckOut && openStart is { } start)
+            {
+                total += e.OccurredAtUtc - start;
+                openStart = null;
+            }
+        }
+
+        return (int)Math.Floor(total.TotalMinutes);
     }
 
     private Task<bool> HasCurrentConsentAsync(int employeeId, CancellationToken cancellationToken) =>

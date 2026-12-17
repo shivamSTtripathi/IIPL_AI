@@ -279,7 +279,10 @@ public sealed class FieldService(
             return AttendanceErrors.ConsentRequired;
         }
 
-        if (await db.FieldVisits.AnyAsync(v => v.EmployeeId == me && v.CheckOutUtc == null, cancellationToken))
+        // Only a visit opened today blocks a new one: an unclosed visit from an earlier day is left as it was and does not
+        // carry over past midnight (IST), so each day starts clean.
+        var startOfTodayUtc = IndiaTime.ToUtc(today, TimeOnly.MinValue);
+        if (await db.FieldVisits.AnyAsync(v => v.EmployeeId == me && v.CheckOutUtc == null && v.CheckInUtc >= startOfTodayUtc, cancellationToken))
         {
             return Error.Conflict("Field.VisitOpen", "Check out of your current visit before starting another.");
         }
@@ -292,11 +295,18 @@ public sealed class FieldService(
 
         var shift = await db.Shifts.AsNoTracking().FirstAsync(s => s.Id == employee.ShiftId, cancellationToken);
         GeoPoint? point = position.Latitude.HasValue && position.Longitude.HasValue ? new GeoPoint(position.Latitude.Value, position.Longitude.Value) : null;
+        if (await RejectOutsideVisitLocationAsync(assignment, point, position.AccuracyMeters, "CheckIn", cancellationToken) is { } outside)
+        {
+            return outside;
+        }
+
         var assessment = assignment.AssessPosition(point, position.AccuracyMeters, FieldMaxAccuracyMeters);
         var device = new DeviceContext(AttendanceService.HashDeviceRef(position.DeviceRef), currentUser.IpAddress, currentUser.UserAgent);
 
         var status = await db.ExecuteInTransactionAsync(async ct =>
         {
+            // Midnight reset: a punch-out forgotten on an earlier day does not keep that day's session open.
+            await AttendanceRecorder.CloseStaleSessionAsync(db, me, today, ct);
             var visit = new FieldVisit(assignment.Id, me, now, point, position.AccuracyMeters, assessment.DistanceMeters, assessment.Flags);
             db.FieldVisits.Add(visit);
             assignment.Start();
@@ -348,6 +358,11 @@ public sealed class FieldService(
 
         var now = clock.GetUtcNow().UtcDateTime;
         GeoPoint? point = position.Latitude.HasValue && position.Longitude.HasValue ? new GeoPoint(position.Latitude.Value, position.Longitude.Value) : null;
+        if (await RejectOutsideVisitLocationAsync(assignment, point, position.AccuracyMeters, "CheckOut", cancellationToken) is { } outside)
+        {
+            return outside;
+        }
+
         visit.CheckOut(now, point, position.AccuracyMeters, position.Notes);
         assignment.Complete();
         await db.SaveChangesAsync(cancellationToken);
@@ -439,6 +454,23 @@ public sealed class FieldService(
         audit.Add(auditAction, nameof(FieldAssignment), Id(id));
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
+    }
+
+    /// <summary>Applies the 150 m field punch rule; a refused punch is audited and nothing else is recorded.</summary>
+    private async Task<Error?> RejectOutsideVisitLocationAsync(FieldAssignment assignment, GeoPoint? point, decimal? accuracyMeters, string action,
+        CancellationToken cancellationToken)
+    {
+        if (FieldPunchRule.Check(assignment, point) is not { } error)
+        {
+            return null;
+        }
+
+        await audit.WriteAsync("Field.PunchRejected", nameof(FieldAssignment), Id(assignment.Id),
+            newValues: new { Action = action, Reason = point is null ? "NoLocation" : "OutsideVisitLocation",
+                DistanceMeters = point is { } p ? assignment.DistanceFromDestination(p) : null, FieldAssignment.PunchRadiusMeters, accuracyMeters },
+            cancellationToken: cancellationToken);
+        logger.LogInformation("Field punch refused for assignment {AssignmentId}: {Code}", assignment.Id, error.Code);
+        return error;
     }
 
     private async Task<bool> CanSeeLocationsAsync(CancellationToken cancellationToken) =>

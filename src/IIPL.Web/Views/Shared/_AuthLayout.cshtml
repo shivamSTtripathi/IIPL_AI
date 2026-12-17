@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/login-stack.css" asp-append-version="true" />
     <script src="~/js/theme.js" asp-append-version="true"></script>
 </head>
 <body class="auth-body">
@@ -24,17 +25,11 @@
                 <span class="auth-radar-ring"></span>
             </span>
         </div>
-        <div class="auth-hero-content">
+        <div class="auth-hero-content lsx-host">
             <div class="auth-logo-frame mb-4">
                 <img src="~/images/logo_white.png" asp-append-version="true" alt="IIPL" class="auth-logo" />
             </div>
-            <h1>IIPL Attendance Intelligence</h1>
-            <p>Transparent, location-verified attendance for office and field teams.</p>
-            <ul class="hero-points">
-                <li><span class="hero-icon"><i data-lucide="map-pin-check"></i></span><span>Geofenced punch in and out, only when you press the button</span></li>
-                <li><span class="hero-icon"><i data-lucide="activity"></i></span><span>Live dashboards for managers, scoped to their teams</span></li>
-                <li><span class="hero-icon"><i data-lucide="shield-check"></i></span><span>Every sensitive action is audited</span></li>
-            </ul>
+            <partial name="_LoginCardStack" />
         </div>
         <div class="auth-hero-foot">
             <span class="auth-ist-pill"><span class="auth-ist-dot" aria-hidden="true"></span><small>Times shown in India Standard Time</small></span>
@@ -51,6 +46,7 @@
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
 <script src="~/js/auth.js" asp-append-version="true"></script>
+<script src="~/js/login-stack.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

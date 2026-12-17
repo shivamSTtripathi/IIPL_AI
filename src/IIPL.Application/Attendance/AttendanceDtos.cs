@@ -62,7 +62,8 @@ public sealed record TodayAttendanceDto(
     OfficeInfoDto? Office,
     bool ConsentRequired,
     string ConsentNoticeVersion,
-    IReadOnlyList<AttendanceEventDto> Events);
+    IReadOnlyList<AttendanceEventDto> Events,
+    int TotalInOutMinutes = 0);
 
 public sealed record OfficeInfoDto(int Id, string Name, decimal Latitude, decimal Longitude, int RadiusMeters, int MaxAccuracyMeters);
 

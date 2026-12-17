@@ -26,6 +26,12 @@ public static class AttendanceErrors
         $"You are about {distance:0} m from the office, outside the {radius} m office area. Office check-in is only possible at the office. " +
         "If you are working in the field, check in from your field assignment.");
 
+    public static readonly Error FieldLocationRequired = Error.Validation("Field.LocationRequired",
+        "A field visit punch needs your location. Allow location access in your browser and try again.");
+
+    public static Error OutsideFieldLocation(decimal distance, string destination, int radius) => Error.Validation("Field.OutsideVisitLocation",
+        $"You are about {distance:0} m from {destination}. You can punch in or out for this field visit only within {radius} m of the visit location.");
+
     public static Error TooSoon(int minutes) => Error.Validation("Attendance.TooSoon",
         $"Check-out is possible {minutes} minute(s) after check-in.");
 }

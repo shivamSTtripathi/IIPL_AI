@@ -34,6 +34,12 @@ public sealed class ProfileViewModel
 {
     public IIPL.Application.Employees.EmployeeDetailDto? Employee { get; set; }
 
+    [Required, StringLength(60), Display(Name = "First name")]
+    public string FirstName { get; set; } = string.Empty;
+
+    [StringLength(60), Display(Name = "Last name")]
+    public string? LastName { get; set; }
+
     [StringLength(20), Display(Name = "Mobile")]
     public string? Mobile { get; set; }
 

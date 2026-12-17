@@ -68,3 +68,4 @@
 
 /* ---- Day details under the unified calendar ---- */
 .lv-day-detail .lv-chip { white-space: normal; font-size: .78rem; padding: 6px 10px; margin-bottom: 6px; }
+[data-bs-theme="light"] .lv-birthday { --lv: #be185d; }

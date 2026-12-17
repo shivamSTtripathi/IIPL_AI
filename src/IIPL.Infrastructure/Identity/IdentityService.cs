@@ -121,6 +121,30 @@ public sealed class IdentityService(UserManager<ApplicationUser> users, AppDbCon
     public async Task<IReadOnlyList<string>> GetAllRoleNamesAsync(CancellationToken cancellationToken = default) =>
         await db.Roles.AsNoTracking().OrderBy(r => r.Name).Select(r => r.Name!).ToListAsync(cancellationToken);
 
+    public async Task<Result> SetDisplayNameAsync(int userId, string displayName, CancellationToken cancellationToken = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (user is null)
+        {
+            return Error.NotFound("User.NotFound", "Login account not found.");
+        }
+
+        var name = displayName.Trim();
+        if (name.Length > 150)
+        {
+            name = name[..150];
+        }
+
+        if (user.DisplayName == name)
+        {
+            return Result.Success();
+        }
+
+        user.DisplayName = name;
+        var result = await users.UpdateAsync(user);
+        return result.Succeeded ? Result.Success() : ToError(result);
+    }
+
     private async Task RevokeRefreshTokensAsync(int userId, string reason, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;

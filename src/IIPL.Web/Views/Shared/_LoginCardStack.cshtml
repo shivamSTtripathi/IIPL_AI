@@ -1,0 +1,61 @@
+@*
+    Login hero: 3D stacked information cards (styles in css/login-stack.css, behaviour in js/login-stack.js).
+    Content is limited to what IIPL and this application actually offer: no statistics, clients or awards.
+*@
+@{
+    var cards = new[]
+    {
+        new { Icon = "building-2", Category = "Company overview", Title = "Innovador Infotech Private Limited",
+              Text = "A technology-driven IT company with a clear vision: dependable software that makes everyday work simpler, smarter and more transparent for the people who use it.",
+              Tags = new[] { ("cpu", "Technology-driven"), ("code-xml", "IT solutions"), ("sparkles", "Innovation") } },
+        new { Icon = "map-pin-check", Category = "Workforce management", Title = "Smart Attendance Management",
+              Text = "A modern attendance monitoring platform for transparent, location-verified attendance across office and field employees.",
+              Tags = new[] { ("map-pin", "Geofenced punch"), ("briefcase", "Office & field"), ("clock", "IST time") } },
+        new { Icon = "layout-dashboard", Category = "Attendance intelligence", Title = "Transparency & Accountability",
+              Text = "Monitor employee attendance, working hours, attendance records and workforce activity through centralized dashboards.",
+              Tags = new[] { ("activity", "Live dashboards"), ("timer", "Working hours"), ("shield-check", "Audit trail") } },
+        new { Icon = "folder-kanban", Category = "Project management", Title = "Connected Team Productivity",
+              Text = "Manage employee assignments, project progress, task updates and team collaboration through one centralized platform.",
+              Tags = new[] { ("folder-open", "Projects"), ("list-checks", "Tasks"), ("users", "Teams") } },
+        new { Icon = "blocks", Category = "Digital transformation", Title = "One Connected Workplace",
+              Text = "Bringing attendance monitoring, employee management, leave management, project tracking and internal collaboration together.",
+              Tags = new[] { ("calendar-check", "Attendance"), ("calendar-days", "Leave"), ("message-square", "Collaboration") } },
+    };
+}
+<div class="lsx" data-lsx role="region" aria-roledescription="carousel" aria-label="About IIPL and Attendance Intelligence">
+    <div class="lsx-stage" data-lsx-stage aria-live="off">
+        @for (var i = 0; i < cards.Length; i++)
+        {
+            var c = cards[i];
+            <article class="lsx-card" data-lsx-card data-pos="@i" role="group" aria-roledescription="slide"
+                     aria-label="@(i + 1) of @cards.Length: @c.Title" @(i == 0 ? "" : "aria-hidden=true")>
+                <span class="lsx-card-glow" aria-hidden="true"></span>
+                <span class="lsx-card-watermark" aria-hidden="true"><i data-lucide="@c.Icon"></i></span>
+                <div class="lsx-card-top">
+                    <span class="lsx-card-icon" aria-hidden="true"><i data-lucide="@c.Icon"></i></span>
+                    <span class="lsx-card-cat">@c.Category</span>
+                    <span class="lsx-card-num" aria-hidden="true">@((i + 1).ToString("00")) / @cards.Length.ToString("00")</span>
+                </div>
+                <h2 class="lsx-card-title">@c.Title</h2>
+                <div class="lsx-card-text">@c.Text</div>
+                <ul class="lsx-card-tags">
+                    @foreach (var (icon, label) in c.Tags)
+                    {
+                        <li><i data-lucide="@icon" aria-hidden="true"></i>@label</li>
+                    }
+                </ul>
+            </article>
+        }
+    </div>
+    <div class="lsx-controls">
+        <button type="button" class="lsx-nav" data-lsx-prev aria-label="Previous card"><i data-lucide="chevron-left"></i></button>
+        <div class="lsx-dots" role="group" aria-label="Choose a card">
+            @for (var i = 0; i < cards.Length; i++)
+            {
+                <button type="button" class="lsx-dot" data-lsx-dot="@i" aria-label="Show card @(i + 1): @cards[i].Title"
+                        @(i == 0 ? "aria-current=true" : "")><span class="lsx-dot-fill"></span></button>
+            }
+        </div>
+        <button type="button" class="lsx-nav" data-lsx-next aria-label="Next card"><i data-lucide="chevron-right"></i></button>
+    </div>
+</div>

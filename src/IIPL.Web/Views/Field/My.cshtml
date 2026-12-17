@@ -27,7 +27,7 @@
                     </div>
                     <p class="muted my-2">@a.Purpose</p>
                     @if (!string.IsNullOrEmpty(a.DestinationAddress)) { <div class="small faint mb-2"><i data-lucide="map-pin"></i> @a.DestinationAddress</div> }
-                    <div class="small faint mb-3">@(a.DestinationLatitude.HasValue ? $"Check-in is verified within {a.RadiusMeters} m of the destination." : "No map position was set, so your check-in will be recorded for your manager to review.")</div>
+                    <div class="small faint mb-3">@(a.DestinationLatitude.HasValue ? $"You can check in and out only within {IIPL.Domain.Field.FieldAssignment.PunchRadiusMeters} m of the destination." : "No map position was set, so your check-in will be recorded for your manager to review.")</div>
                     <div class="d-flex gap-2 flex-wrap">
                         @switch (a.Status)
                         {

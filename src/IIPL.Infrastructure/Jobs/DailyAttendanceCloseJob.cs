@@ -15,15 +15,15 @@ public sealed class AttendanceJobOptions
 
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Local India time at which the previous day is closed.</summary>
-    public TimeOnly CloseDayAt { get; set; } = new(0, 10);
+    /// <summary>Local India time at which the previous day is closed (midnight reset of missed punch-outs).</summary>
+    public TimeOnly CloseDayAt { get; set; } = new(0, 0);
 
     /// <summary>On startup, close up to this many past days that were missed (e.g. server was off).</summary>
     public int CatchUpDays { get; set; } = 7;
 }
 
 /// <summary>
-/// Finalises past attendance days shortly after midnight India time (open sessions become Incomplete,
+/// Finalises past attendance days at midnight India time (open sessions become Incomplete,
 /// missing attendance becomes Absent). Runs in-process; Hangfire can replace it when more jobs exist.
 /// </summary>
 public sealed class DailyAttendanceCloseJob(IServiceScopeFactory scopes, TimeProvider clock, IOptions<AttendanceJobOptions> options,
@@ -50,7 +50,8 @@ public sealed class DailyAttendanceCloseJob(IServiceScopeFactory scopes, TimePro
                 return;
             }
 
-            await CloseAsync(IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime).AddDays(-1), stoppingToken);
+            // The timer can wake a moment before midnight; a one-minute margin makes sure the day that just ended is closed.
+            await CloseAsync(IndiaTime.DateOf(clock.GetUtcNow().UtcDateTime.AddMinutes(1)).AddDays(-1), stoppingToken);
         }
     }
 

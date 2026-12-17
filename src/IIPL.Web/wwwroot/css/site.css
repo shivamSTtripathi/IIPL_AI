@@ -37,34 +37,82 @@
 }
 
 [data-bs-theme="light"] {
-    --app-bg: #f3f6fb;
-    --app-bg-2: #eaf0f8;
+    /* "Soft daylight": a faint cool-blue page tint (no glare), crisp white panels with solid
+       hairline borders, and the brand cyan kept vivid for accents while text stays AA-readable. */
+    --app-bg: #f1f5fb;
+    --app-bg-2: #f8fbff;
     --surface: #ffffff;
-    --surface-2: #f6f8fc;
-    --surface-3: #edf2fa;
-    --border: rgba(15, 35, 70, .10);
-    --border-strong: rgba(15, 35, 70, .18);
-    --text: #0f1b2e;
-    --text-2: #4a5a75;
-    --text-3: #7787a3;
+    --surface-2: #f6f9fd;
+    --surface-3: #ebf1f8;
+    --border: #dde5ef;
+    --border-strong: #c3d0e0;
+    --text: #0f172a;
+    --text-2: #3b4a62;
+    --text-3: #5b6a82;
     --accent: #0891b2;
     --accent-2: #0e7490;
-    --accent-soft: rgba(8, 145, 178, .10);
+    --accent-text: #0e7490;
+    --accent-soft: rgba(6, 182, 212, .12);
     --success: #059669;
-    --success-soft: rgba(5, 150, 105, .10);
+    --success-soft: rgba(16, 185, 129, .13);
     --warning: #b45309;
-    --warning-soft: rgba(217, 119, 6, .12);
+    --warning-soft: rgba(245, 158, 11, .13);
     --danger: #dc2626;
-    --danger-soft: rgba(220, 38, 38, .10);
+    --danger-soft: rgba(239, 68, 68, .11);
     --info: #4f46e5;
-    --info-soft: rgba(79, 70, 229, .10);
-    --shadow: 0 8px 24px rgba(15, 35, 70, .08);
+    --info-soft: rgba(99, 102, 241, .12);
+    --shadow: 0 1px 2px rgba(16, 42, 84, .05), 0 6px 18px rgba(16, 42, 84, .06);
     --bs-body-bg: var(--app-bg);
     --bs-body-color: var(--text);
-    --bs-link-color: var(--accent);
-    --bs-link-hover-color: var(--accent-2);
-    --bs-link-color-rgb: 8, 145, 178;
+    --bs-link-color: var(--accent-text);
+    --bs-link-hover-color: var(--accent);
+    --bs-link-color-rgb: 14, 116, 144;
 }
+
+/* ---------- Light theme polish (light only; dark mode is untouched) ---------- */
+[data-bs-theme="light"] .app-shell {
+    background:
+        radial-gradient(1200px 500px at 100% -10%, rgba(6, 182, 212, .07), transparent 60%),
+        radial-gradient(900px 500px at -10% 110%, rgba(99, 102, 241, .05), transparent 60%),
+        var(--app-bg);
+    background-attachment: fixed;
+}
+[data-bs-theme="light"] .sidebar {
+    background: linear-gradient(180deg, #ffffff 0%, #f5f9fe 100%);
+    border-right-color: var(--border);
+}
+[data-bs-theme="light"] .nav-item { color: var(--text-2); }
+[data-bs-theme="light"] .nav-item:hover { background: var(--surface-3); color: var(--text); }
+[data-bs-theme="light"] .nav-item.active {
+    background: linear-gradient(90deg, rgba(6, 182, 212, .14), rgba(99, 102, 241, .06));
+    color: var(--accent-text); font-weight: 600;
+}
+[data-bs-theme="light"] .nav-label { color: #7a88a0; }
+[data-bs-theme="light"] .topbar { background: rgba(255, 255, 255, .78); }
+[data-bs-theme="light"] .panel-head h2 [data-lucide],
+[data-bs-theme="light"] .panel-head h3 [data-lucide] { color: var(--accent); }
+[data-bs-theme="light"] .kpi { box-shadow: var(--shadow); }
+[data-bs-theme="light"] .kpi::after { opacity: .12; }
+[data-bs-theme="light"] .form-control,
+[data-bs-theme="light"] .form-select { background-color: #ffffff; border-color: var(--border-strong); }
+[data-bs-theme="light"] .form-control:hover,
+[data-bs-theme="light"] .form-select:hover { border-color: #a9b9cd; }
+[data-bs-theme="light"] .form-control:focus,
+[data-bs-theme="light"] .form-select:focus { background-color: #ffffff; border-color: var(--accent); box-shadow: 0 0 0 .2rem rgba(6, 182, 212, .18); }
+[data-bs-theme="light"] .form-control:disabled,
+[data-bs-theme="light"] .form-control[readonly] { background-color: var(--surface-2); }
+[data-bs-theme="light"] .form-label { color: #1e293b; }
+[data-bs-theme="light"] .btn-primary {
+    background-image: linear-gradient(135deg, #06b6d4, #0891b2 55%, #0e7490);
+    border-color: #0891b2; box-shadow: 0 4px 12px rgba(8, 145, 178, .25);
+}
+[data-bs-theme="light"] .btn-primary:hover { filter: brightness(1.05); box-shadow: 0 6px 16px rgba(8, 145, 178, .32); }
+[data-bs-theme="light"] .btn-ghost { background: #ffffff; border-color: var(--border-strong); color: var(--text); }
+[data-bs-theme="light"] .btn-ghost:hover { background: var(--surface-2); color: var(--accent-text); }
+[data-bs-theme="light"] .table thead th { color: var(--text-2); background: var(--surface-2); }
+[data-bs-theme="light"] .table tbody tr:hover > * { --bs-table-bg-state: rgba(6, 182, 212, .05); }
+[data-bs-theme="light"] .pill-accent { color: var(--accent-text); }
+[data-bs-theme="light"] .alert-info { color: var(--accent-text); }
 
 * { box-sizing: border-box; }
 

@@ -90,6 +90,7 @@ public interface IEmployeeService
     Task<Result> ChangeStatusAsync(int id, EmploymentStatus status, DateOnly? dateOfExit, CancellationToken cancellationToken = default);
     Task<Result> ResetPasswordAsync(int id, string newPassword, CancellationToken cancellationToken = default);
     Task<Result> UpdateMyContactAsync(string? mobile, string? emergencyContact, CancellationToken cancellationToken = default);
+    Task<Result> UpdateMyNameAsync(string firstName, string? lastName, CancellationToken cancellationToken = default);
     Task<EmployeeLookups> GetLookupsAsync(CancellationToken cancellationToken = default);
     Task<string> PreviewNextCodeAsync(CancellationToken cancellationToken = default);
 }
@@ -311,6 +312,11 @@ public sealed class EmployeeService(
             return CommonErrors.ConcurrencyConflict;
         }
 
+        if (employee.UserId is { } linkedUserId)
+        {
+            await identity.SetDisplayNameAsync(linkedUserId, employee.FullName, cancellationToken);
+        }
+
         return Result.Success();
     }
 
@@ -421,6 +427,43 @@ public sealed class EmployeeService(
         employee.UpdateContact(mobile, emergencyContact);
         audit.Add("Employee.ContactUpdated", nameof(Employee), Id(id), old, new { employee.Mobile, employee.EmergencyContact });
         await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> UpdateMyNameAsync(string firstName, string? lastName, CancellationToken cancellationToken = default)
+    {
+        if (currentUser.EmployeeId is not { } id)
+        {
+            return CommonErrors.NoEmployeeProfile;
+        }
+
+        firstName = (firstName ?? string.Empty).Trim();
+        lastName = lastName?.Trim();
+        if (firstName.Length == 0)
+        {
+            return Error.Validation("Employee.FirstNameRequired", "First name is required.");
+        }
+
+        if (firstName.Length > 60 || lastName is { Length: > 60 })
+        {
+            return Error.Validation("Employee.NameTooLong", "First and last name must be at most 60 characters each.");
+        }
+
+        var employee = await db.Employees.FirstAsync(x => x.Id == id, cancellationToken);
+        if (employee.FirstName == firstName && employee.LastName == (lastName ?? string.Empty))
+        {
+            return Result.Success();
+        }
+
+        var old = new { employee.FirstName, employee.LastName };
+        employee.Rename(firstName, lastName ?? string.Empty);
+        audit.Add("Employee.NameUpdated", nameof(Employee), Id(id), old, new { employee.FirstName, employee.LastName });
+        await db.SaveChangesAsync(cancellationToken);
+        if (employee.UserId is { } userId)
+        {
+            await identity.SetDisplayNameAsync(userId, employee.FullName, cancellationToken);
+        }
+
         return Result.Success();
     }
 

@@ -111,6 +111,12 @@ public sealed class Employee : AuditableEntity
         DateOfBirth = dateOfBirth;
     }
 
+    public void Rename(string firstName, string lastName)
+    {
+        FirstName = Guard.Required(firstName, nameof(FirstName), 60);
+        LastName = Guard.Optional(lastName, nameof(LastName), 60) ?? string.Empty;
+    }
+
     public void UpdateContact(string? mobile, string? emergencyContact)
     {
         Mobile = Guard.Optional(mobile, nameof(Mobile), 20);

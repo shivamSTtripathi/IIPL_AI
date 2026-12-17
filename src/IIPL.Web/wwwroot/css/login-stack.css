@@ -1,0 +1,295 @@
+/* ==========================================================================
+   Login hero: 3D stacked information cards ("lsx" = login stack).
+   Every selector is prefixed .lsx so nothing leaks into the rest of the auth page.
+   The hero panel is dark in both themes, so colours here are fixed, matching
+   the existing hero palette (navy surfaces, #22d3ee cyan accent).
+   ========================================================================== */
+
+/* Let the hero content take the space between the logo and the IST pill,
+   so the stack can sit centred below the logo (the logo itself is untouched). */
+.auth-hero-content.lsx-host { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+
+.lsx {
+    --lsx-accent: #22d3ee;
+    --lsx-accent-2: #06b6d4;
+    --lsx-violet: #818cf8;
+    --lsx-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+    --lsx-dur: 600ms;
+    --lsx-dx: 16px;            /* horizontal offset per layer */
+    --lsx-dy: 15px;            /* vertical offset per layer   */
+    --lsx-depth: 46px;         /* translateZ per layer        */
+    --lsx-layers: 4;           /* cards visible behind the front one */
+
+    position: relative;
+    width: 100%;
+    max-width: 620px;
+    margin: auto 0;            /* centre vertically in the free space */
+    padding-bottom: 8px;
+    animation: lsxIn .7s cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+/* ---------- Stage ---------- */
+.lsx-stage {
+    position: relative;
+    z-index: 2;                /* a card dropping out of the stack passes over the controls, not under them */
+    display: grid;             /* every card shares one cell, so the stage is as tall as the tallest card */
+    perspective: 1400px;
+    perspective-origin: 30% 0%;
+    padding-top: calc(var(--lsx-dy) * var(--lsx-layers));
+    padding-right: calc(var(--lsx-dx) * var(--lsx-layers));
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* ---------- Card ---------- */
+.lsx-card {
+    grid-area: 1 / 1;
+    position: relative;
+    display: flex; flex-direction: column;
+    min-height: 290px;
+    padding: 30px 32px 28px;
+    border-radius: 22px;
+    color: #e2e8f0;
+    background:
+        radial-gradient(420px 220px at 0% 0%, rgba(34, 211, 238, .10), transparent 65%),
+        linear-gradient(155deg, rgba(31, 46, 74, .94) 0%, rgba(17, 27, 46, .96) 100%);
+    border: 1px solid rgba(148, 172, 214, .17);
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, .06) inset,
+        0 18px 40px rgba(2, 6, 23, .38),
+        0 2px 8px rgba(2, 6, 23, .25);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    overflow: hidden;
+    transform-origin: 50% 0%;
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+    transition:
+        transform var(--lsx-dur) var(--lsx-ease),
+        opacity var(--lsx-dur) var(--lsx-ease),
+        box-shadow var(--lsx-dur) var(--lsx-ease),
+        border-color var(--lsx-dur) var(--lsx-ease);
+}
+/* A dimming veil fades the cards that sit further back. */
+.lsx-card::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(10, 16, 30, .55), rgba(10, 16, 30, .82));
+    opacity: var(--lsx-veil, 0);
+    transition: opacity var(--lsx-dur) var(--lsx-ease);
+}
+/* Hairline accent along the top edge, like the sign-in card. */
+.lsx-card::before {
+    content: ""; position: absolute; left: 26px; right: 26px; top: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(34, 211, 238, .7), transparent);
+    opacity: 0; transition: opacity var(--lsx-dur) var(--lsx-ease);
+}
+.lsx-card-glow {
+    position: absolute; width: 260px; height: 260px; right: -90px; bottom: -120px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(99, 102, 241, .22), transparent 70%);
+    pointer-events: none;
+}
+.lsx-card-watermark {
+    position: absolute; right: 18px; bottom: 14px; pointer-events: none;
+    color: rgba(34, 211, 238, .07);
+}
+.lsx-card-watermark [data-lucide], .lsx-card-watermark svg { width: 120px; height: 120px; stroke-width: 1.2; }
+
+/* Stack positions: 0 is the front card, higher numbers sit further back. */
+.lsx-card[data-pos="0"] {
+    z-index: 5; --lsx-veil: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+    border-color: rgba(34, 211, 238, .30);
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, .08) inset,
+        0 30px 70px rgba(2, 6, 23, .55),
+        0 0 0 1px rgba(34, 211, 238, .05),
+        0 12px 32px rgba(34, 211, 238, .08);
+}
+.lsx-card[data-pos="0"]::before { opacity: 1; }
+.lsx-card[data-pos="1"] {
+    z-index: 4; --lsx-veil: .38;
+    transform: translate3d(var(--lsx-dx), calc(var(--lsx-dy) * -1), calc(var(--lsx-depth) * -1)) scale(.97);
+}
+.lsx-card[data-pos="2"] {
+    z-index: 3; --lsx-veil: .58;
+    transform: translate3d(calc(var(--lsx-dx) * 2), calc(var(--lsx-dy) * -2), calc(var(--lsx-depth) * -2)) scale(.94);
+}
+.lsx-card[data-pos="3"] {
+    z-index: 2; --lsx-veil: .74;
+    transform: translate3d(calc(var(--lsx-dx) * 3), calc(var(--lsx-dy) * -3), calc(var(--lsx-depth) * -3)) scale(.91);
+}
+.lsx-card[data-pos="4"] {
+    z-index: 1; --lsx-veil: .86;
+    transform: translate3d(calc(var(--lsx-dx) * 4), calc(var(--lsx-dy) * -4), calc(var(--lsx-depth) * -4)) scale(.88);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 10px 24px rgba(2, 6, 23, .3);
+}
+/* Forward: the front card drops down out of the stack, then tucks in behind it.
+   Back: the rear card drops down from behind the stack, then rises to the front.
+   The card stays opaque the whole way, so texts never ghost over each other. */
+.lsx-card.lsx-shuffle-out { animation: lsxShuffleOut var(--lsx-dur) cubic-bezier(0.4, 0, 0.2, 1) both; }
+.lsx-card.lsx-shuffle-out::after { animation: lsxVeilLate var(--lsx-dur) linear both; }
+.lsx-card.lsx-shuffle-in { animation: lsxShuffleIn var(--lsx-dur) cubic-bezier(0.4, 0, 0.2, 1) both; }
+.lsx-card.lsx-shuffle-in::after { animation: lsxVeilEarly var(--lsx-dur) linear both; }
+.lsx-card.lsx-shuffle-out, .lsx-card.lsx-shuffle-in { pointer-events: none; }
+
+@keyframes lsxShuffleOut {
+    0% { transform: translate3d(0, 0, 0) scale(1); z-index: 6; }
+    49.9% { z-index: 6; }
+    50% { transform: translate3d(-3%, 72%, 0) rotateZ(-2deg) scale(.95); z-index: 0; }
+    100% { z-index: 0; }
+}
+@keyframes lsxShuffleIn {
+    0% { transform: translate3d(calc(var(--lsx-dx) * 4), calc(var(--lsx-dy) * -4), calc(var(--lsx-depth) * -4)) scale(.88); z-index: 0; }
+    49.9% { z-index: 0; }
+    50% { transform: translate3d(-3%, 72%, 0) rotateZ(-2deg) scale(.95); z-index: 6; }
+    100% { z-index: 6; }
+}
+@keyframes lsxVeilLate { 0%, 45% { opacity: 0; } 55% { opacity: .25; } }
+@keyframes lsxVeilEarly { 0% { opacity: .86; } 45% { opacity: .25; } 55%, 100% { opacity: 0; } }
+
+/* Used to re-place a card without a CSS transition (the shuffle keyframes do the motion). */
+.lsx-card.lsx-no-anim, .lsx-card.lsx-no-anim::after, .lsx-card.lsx-no-anim::before { transition: none !important; }
+
+/* Behind cards are decorative until they come forward. */
+.lsx-card:not([data-pos="0"]) { pointer-events: none; }
+
+/* ---------- Card content ---------- */
+.lsx-card-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.lsx-card-icon {
+    width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px;
+    display: inline-grid; place-items: center; color: var(--lsx-accent);
+    background: linear-gradient(145deg, rgba(34, 211, 238, .20), rgba(99, 102, 241, .14));
+    border: 1px solid rgba(34, 211, 238, .30);
+    box-shadow: 0 6px 18px rgba(34, 211, 238, .12), 0 1px 0 rgba(255, 255, 255, .08) inset;
+}
+.lsx-card-icon [data-lucide], .lsx-card-icon svg { width: 20px; height: 20px; }
+.lsx-card-cat {
+    font-size: .7rem; font-weight: 650; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--lsx-accent);
+}
+.lsx-card-num {
+    margin-left: auto; font-size: .74rem; font-weight: 600; letter-spacing: .06em;
+    color: #64748b; font-variant-numeric: tabular-nums;
+}
+.lsx .lsx-card-title {
+    position: relative; z-index: 1;
+    margin: 0 0 12px; font-size: 1.6rem; font-weight: 700; line-height: 1.25;
+    letter-spacing: -.015em; color: #f8fafc;
+}
+.lsx-card-text {
+    position: relative; z-index: 1;
+    font-size: 1rem; line-height: 1.62; color: #b6c2d4; max-width: 48ch;
+}
+.lsx-card-tags {
+    position: relative; z-index: 1;
+    list-style: none; padding: 0; margin: auto 0 0; padding-top: 20px;
+    display: flex; flex-wrap: wrap; gap: 8px;
+}
+.lsx-card-tags li {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px 5px 9px; border-radius: 999px;
+    font-size: .76rem; font-weight: 500; color: #cbd5e1;
+    background: rgba(148, 172, 214, .08);
+    border: 1px solid rgba(148, 172, 214, .16);
+}
+.lsx-card-tags [data-lucide], .lsx-card-tags svg { width: 13px; height: 13px; color: var(--lsx-accent); flex-shrink: 0; }
+
+/* ---------- Controls ---------- */
+.lsx-controls {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; gap: 14px;
+    margin-top: 22px;
+    padding-right: calc(var(--lsx-dx) * var(--lsx-layers));
+}
+.lsx-nav {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    display: inline-grid; place-items: center; padding: 0;
+    color: #cbd5e1; background: rgba(15, 24, 41, .55);
+    border: 1px solid rgba(148, 172, 214, .22);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    transition: color .2s ease, border-color .2s ease, background-color .2s ease, transform .2s var(--lsx-ease);
+}
+.lsx-nav [data-lucide], .lsx-nav svg { width: 16px; height: 16px; }
+.lsx-nav:hover { color: #ffffff; border-color: rgba(34, 211, 238, .5); background: rgba(34, 211, 238, .12); }
+.lsx-nav:active { transform: scale(.94); }
+.lsx-nav:focus-visible, .lsx-dot:focus-visible { outline: 2px solid var(--lsx-accent); outline-offset: 3px; }
+
+.lsx-dots { display: flex; align-items: center; gap: 8px; }
+.lsx-dot {
+    position: relative; overflow: hidden;
+    width: 8px; height: 8px; padding: 0; border: none; border-radius: 999px;
+    background: rgba(148, 172, 214, .30);
+    transition: width .45s var(--lsx-ease), background-color .3s ease;
+}
+.lsx-dot::before { content: ""; position: absolute; inset: -8px -3px; } /* larger hit area */
+.lsx-dot:hover { background: rgba(148, 172, 214, .55); }
+.lsx-dot[aria-current="true"] { width: 30px; background: rgba(34, 211, 238, .22); }
+.lsx-dot-fill {
+    position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(90deg, var(--lsx-accent-2), var(--lsx-accent));
+    transform: scaleX(0); transform-origin: 0 50%;
+}
+.lsx-dot[aria-current="true"] .lsx-dot-fill { transform: scaleX(1); }
+/* While autoplay runs, the active dot fills up over the rotation interval. */
+.lsx.is-playing .lsx-dot[aria-current="true"] .lsx-dot-fill {
+    animation: lsxDotFill var(--lsx-interval, 3000ms) linear both;
+}
+.lsx.is-paused .lsx-dot[aria-current="true"] .lsx-dot-fill { animation-play-state: paused; }
+
+@keyframes lsxDotFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes lsxIn {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1399.98px) {
+    .lsx { --lsx-dx: 14px; --lsx-dy: 13px; max-width: 560px; }
+    .lsx-card { min-height: 262px; padding: 26px 26px 24px; }
+    .lsx .lsx-card-title { font-size: 1.38rem; }
+    .lsx-card-text { font-size: .95rem; }
+}
+@media (max-width: 1199.98px) {
+    .lsx { --lsx-dx: 11px; --lsx-dy: 11px; --lsx-depth: 38px; }
+    .lsx-card { min-height: 240px; padding: 22px 20px 20px; border-radius: 18px; }
+    .lsx-card-top { margin-bottom: 14px; }
+    .lsx .lsx-card-title { font-size: 1.18rem; }
+    .lsx-card-text { font-size: .9rem; }
+    .lsx-card-watermark [data-lucide], .lsx-card-watermark svg { width: 96px; height: 96px; }
+}
+@media (max-width: 575.98px) {
+    .lsx { --lsx-dx: 8px; --lsx-dy: 9px; --lsx-depth: 30px; }
+    .lsx-card { min-height: 0; padding: 18px 16px; border-radius: 16px; }
+    .lsx-card-icon { width: 36px; height: 36px; border-radius: 10px; }
+    .lsx-card-icon [data-lucide], .lsx-card-icon svg { width: 17px; height: 17px; }
+    .lsx .lsx-card-title { font-size: 1.05rem; }
+    .lsx-card-text { font-size: .85rem; line-height: 1.5; }
+    .lsx-card-tags { padding-top: 14px; gap: 6px; }
+    .lsx-card-tags li { font-size: .7rem; padding: 4px 9px 4px 7px; }
+    .lsx-card-watermark { display: none; }
+}
+/* Short laptop screens: tighten so the stack, the logo and the IST pill all fit. */
+@media (max-height: 780px) and (min-width: 992px) {
+    .lsx { --lsx-dy: 10px; }
+    .lsx-card { min-height: 220px; padding-top: 20px; padding-bottom: 18px; }
+    .lsx-card-top { margin-bottom: 12px; }
+    .lsx-card-tags { padding-top: 14px; }
+    .lsx-controls { margin-top: 16px; }
+}
+
+/* ---------- Reduced motion: no autoplay (handled in JS), only a soft cross-fade ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .lsx { animation: none; --lsx-dur: 1ms; }
+    .lsx-card.lsx-shuffle-out, .lsx-card.lsx-shuffle-in,
+    .lsx-card.lsx-shuffle-out::after, .lsx-card.lsx-shuffle-in::after { animation: none; }
+    .lsx-dot { transition: none; }
+}
+
+/* Large desktops: give the stack a little more presence in the wider hero. */
+@media (min-width: 1600px) and (min-height: 781px) {
+    .lsx { max-width: 680px; --lsx-dx: 18px; --lsx-dy: 16px; }
+    .lsx-card { min-height: 304px; }
+    .lsx .lsx-card-title { font-size: 1.72rem; }
+    .lsx-card-text { font-size: 1.04rem; }
+}

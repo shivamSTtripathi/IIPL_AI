@@ -20,7 +20,8 @@
     }
 
     function renderWorked() {
-        let mins = today.completedWorkedMinutes || 0;
+        // Total of every punch-in to punch-out pair today, plus the session that is open now.
+        let mins = today.totalInOutMinutes || 0;
         if (today.isCheckedIn && today.openSessionStartUtc) {
             mins += (Date.now() - IIPL.parseUtc(today.openSessionStartUtc).getTime()) / 60000;
         }
@@ -48,6 +49,8 @@
         $('punch-hint').textContent = t.isCheckedIn
             ? 'Checked in since ' + time(t.openSessionStartUtc)
             : (t.firstCheckInUtc ? 'You can punch in again to start a new session.' : 'Shift starts at ' + fmtShift(t.shiftStart));
+        const sessions = t.events.filter(e => e.eventType === 'CheckIn').length;
+        $('m-sessions').textContent = sessions > 1 ? sessions + ' sessions' : '';
 
         const badges = [];
         if (t.status) { badges.push(statusPill(t.status)); }

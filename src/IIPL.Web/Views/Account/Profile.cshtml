@@ -34,7 +34,7 @@
     </div>
     <div class="col-lg-5">
         <div class="panel">
-            <div class="panel-head"><h2><i data-lucide="phone"></i> Contact details</h2></div>
+            <div class="panel-head"><h2><i data-lucide="user-pen"></i> Name &amp; contact details</h2></div>
             @if (e is null)
             {
                 <p class="muted mb-0">Nothing to edit.</p>
@@ -43,6 +43,16 @@
             {
                 <form asp-action="Profile" method="post">
                     <div asp-validation-summary="All" class="validation-summary-errors mb-3"></div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-6">
+                            <label asp-for="FirstName" class="form-label"></label>
+                            <input asp-for="FirstName" class="form-control" maxlength="60" autocomplete="given-name" />
+                        </div>
+                        <div class="col-sm-6">
+                            <label asp-for="LastName" class="form-label"></label>
+                            <input asp-for="LastName" class="form-control" maxlength="60" autocomplete="family-name" />
+                        </div>
+                    </div>
                     <div class="mb-3">
                         <label asp-for="Mobile" class="form-label"></label>
                         <input asp-for="Mobile" class="form-control" autocomplete="tel" />

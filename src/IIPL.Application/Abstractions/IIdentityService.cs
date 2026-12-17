@@ -13,4 +13,6 @@ public interface IIdentityService
     Task<Result> ResetPasswordAsync(int userId, string newPassword, CancellationToken cancellationToken = default);
     Task<UserAccountInfo?> GetAccountAsync(int userId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>> GetAllRoleNamesAsync(CancellationToken cancellationToken = default);
+    /// <summary>Keeps the login account's display name (shown in the header and approval lists) in step with the employee's name.</summary>
+    Task<Result> SetDisplayNameAsync(int userId, string displayName, CancellationToken cancellationToken = default);
 }

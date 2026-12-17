@@ -6,7 +6,13 @@ namespace IIPL.Domain.Field;
 /// <summary>A field task or customer/audit visit assigned by a manager to an employee.</summary>
 public sealed class FieldAssignment : AuditableEntity
 {
-    public const int DefaultRadiusMeters = 200;
+    public const int DefaultRadiusMeters = 150;
+
+    /// <summary>
+    /// When the destination has coordinates, a field punch (check-in or check-out) is accepted only within this
+    /// distance of it. Anywhere further away the punch is refused.
+    /// </summary>
+    public const int PunchRadiusMeters = 150;
 
     private FieldAssignment() { }
 
@@ -119,11 +125,20 @@ public sealed class FieldAssignment : AuditableEntity
         }
 
         var assessment = GeofenceEvaluator.Evaluate(position, accuracyMeters, Destination.Value, RadiusMeters, maxAccuracyMeters);
-        // Field check-ins away from the destination are recorded and flagged, never blocked (FR-163).
+        // Outside the assignment radius the punch is flagged. Punches beyond PunchRadiusMeters are refused by the
+        // field and attendance services before this assessment is recorded.
         return assessment.Status == GeofenceStatus.Outside
             ? assessment with { Flags = (assessment.Flags & ~RiskFlags.OutsideGeofence) | RiskFlags.AwayFromDestination }
             : assessment;
     }
+
+    /// <summary>Distance in metres from <paramref name="position"/> to the destination; null when the destination has no coordinates.</summary>
+    public decimal? DistanceFromDestination(GeoPoint position) =>
+        Destination is { } destination ? Math.Round((decimal)GeoCalculator.DistanceMeters(position, destination), 2) : null;
+
+    /// <summary>True when a punch at <paramref name="position"/> is allowed by the <see cref="PunchRadiusMeters"/> rule.</summary>
+    public bool IsWithinPunchRadius(GeoPoint? position) =>
+        Destination is null || (position is { } p && DistanceFromDestination(p) <= PunchRadiusMeters);
 
     private void EnsureStatus(FieldAssignmentStatus expected)
     {

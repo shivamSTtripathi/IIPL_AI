@@ -124,6 +124,8 @@ public sealed class AccountController(
         return View(new ProfileViewModel
         {
             Employee = employee.IsSuccess ? employee.Value : null,
+            FirstName = employee.IsSuccess ? employee.Value.FirstName : string.Empty,
+            LastName = employee.IsSuccess ? employee.Value.LastName : null,
             Mobile = employee.IsSuccess ? employee.Value.Mobile : null,
             EmergencyContact = employee.IsSuccess ? employee.Value.EmergencyContact : null,
         });
@@ -137,11 +139,24 @@ public sealed class AccountController(
             return await Profile();
         }
 
+        var nameResult = await employees.UpdateMyNameAsync(model.FirstName, model.LastName);
+        if (nameResult.IsFailure)
+        {
+            ModelState.AddErrors(nameResult.Error);
+            return await Profile();
+        }
+
         var result = await employees.UpdateMyContactAsync(model.Mobile, model.EmergencyContact);
         if (result.IsFailure)
         {
             ModelState.AddErrors(result.Error);
             return await Profile();
+        }
+
+        // Re-issue the sign-in cookie so the new name shows in the header straight away.
+        if (await users.GetUserAsync(User) is { } me)
+        {
+            await signIn.RefreshSignInAsync(me);
         }
 
         TempData["Success"] = "Profile updated.";
