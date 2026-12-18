@@ -66,40 +66,59 @@
         </div>
 
         <div class="panel mb-4">
-            <div class="panel-head"><h2><i data-lucide="notebook-pen"></i> Daily work update</h2><span class="faint small">Your own record of work done. It is not taken from, and does not change, attendance.</span></div>
+            <div class="panel-head">
+                <h2><i data-lucide="notebook-pen"></i> Daily work update</h2>
+                <span class="faint small">Your own record of work done. It is not taken from, and does not change, attendance.</span>
+            </div>
             @if (activeProjects.Count == 0)
             {
                 <p class="muted mb-0">You are not assigned to an active project.</p>
             }
             else
             {
-                <form id="work-update-form" asp-action="WorkUpdate" method="post" class="row g-2">
-                    <div class="col-md-3"><label class="form-label" for="wu-date">Date</label><input class="form-control" id="wu-date" type="date" name="workDate" value="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" max="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="@Model.Today.AddDays(-WorkUpdateService.MaxDaysBack).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required /></div>
-                    <div class="col-md-3">
+                <form id="work-update-form" asp-action="WorkUpdate" method="post" class="row g-3">
+                    <div class="col-sm-6 col-md-4">
+                        <label class="form-label" for="wu-date">Date</label>
+                        <input class="form-control" id="wu-date" type="date" name="workDate" value="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" max="@Model.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" min="@Model.Today.AddDays(-WorkUpdateService.MaxDaysBack).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required />
+                    </div>
+                    <div class="col-sm-6 col-md-5">
                         <label class="form-label" for="wu-project">Project</label>
                         <select class="form-select" id="wu-project" name="projectId" required>
                             @foreach (var p in activeProjects) { <option value="@p.ProjectId">@p.Code · @p.Name</option> }
                         </select>
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-sm-12 col-md-3">
+                        <label class="form-label" for="wu-hours">Hours</label>
+                        <input class="form-control" id="wu-hours" type="number" name="hoursSpent" min="0.25" max="24" step="0.25" placeholder="e.g. 2.5" required />
+                    </div>
+                    <div class="col-md-6">
                         <label class="form-label" for="wu-task">Task (optional)</label>
                         <select class="form-select" id="wu-task" name="taskId">
                             <option value="">General project work</option>
                             @foreach (var t in Model.OpenTasks) { <option value="@t.Id" data-project="@t.ProjectId" data-progress="@t.ProgressPercent">@t.Key · @t.Title</option> }
                         </select>
                     </div>
-                    <div class="col-md-2"><label class="form-label" for="wu-hours">Hours</label><input class="form-control" id="wu-hours" type="number" name="hoursSpent" min="0.25" max="24" step="0.25" required /></div>
-                    <div class="col-md-4">
+                    <div class="col-md-6">
                         <label class="form-label" for="wu-module">Module (if no task)</label>
                         <select class="form-select" id="wu-module" name="moduleId">
                             <option value="">—</option>
                             @foreach (var m in Model.Modules) { <option value="@m.ModuleId" data-project="@m.ProjectId">@m.Name</option> }
                         </select>
                     </div>
-                    <div class="col-md-2"><label class="form-label" for="wu-progress">Task progress %</label><input class="form-control" id="wu-progress" type="number" name="progressAfter" min="0" max="100" step="5" /></div>
-                    <div class="col-md-6"><label class="form-label" for="wu-blockers">Blockers (optional)</label><input class="form-control" id="wu-blockers" name="blockers" maxlength="1000" placeholder="Anything stopping you?" /></div>
-                    <div class="col-12"><label class="form-label" for="wu-summary">What did you work on?</label><textarea class="form-control" id="wu-summary" name="summary" rows="2" maxlength="2000" required></textarea></div>
-                    <div class="col-12 d-flex justify-content-between align-items-center">
+                    <div class="col-sm-5 col-md-4">
+                        <label class="form-label" for="wu-progress">Task progress %</label>
+                        <input class="form-control" id="wu-progress" type="number" name="progressAfter" min="0" max="100" step="1" placeholder="0–100" />
+                        <div class="form-text" id="wu-progress-hint">Select a task above to update its %.</div>
+                    </div>
+                    <div class="col-sm-7 col-md-8">
+                        <label class="form-label" for="wu-blockers">Blockers (optional)</label>
+                        <input class="form-control" id="wu-blockers" name="blockers" maxlength="1000" placeholder="Anything stopping you?" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="wu-summary">What did you work on?</label>
+                        <textarea class="form-control" id="wu-summary" name="summary" rows="2" maxlength="2000" placeholder="Summarize what you completed today..." required></textarea>
+                    </div>
+                    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
                         <small class="faint">Up to 24 hours a day in total, for today or the last @WorkUpdateService.MaxDaysBack days.</small>
                         <button class="btn btn-primary" type="submit"><i data-lucide="save"></i> Save work update</button>
                     </div>

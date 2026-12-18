@@ -18,6 +18,13 @@
     var mapPoints = Model.LocationsVisible
         ? Model.Events.Where(e => e.Latitude.HasValue && e.Longitude.HasValue).Select(e => new { lat = e.Latitude, lng = e.Longitude, type = e.EventType.ToString(), at = IndiaTime.Format(e.OccurredAtUtc), geo = e.GeofenceStatus.ToString() }).ToList()
         : null;
+    var canEmployees = await UserCtx.CanAsync(Permissions.Employees.View);
+}
+@if (!isSelf && canEmployees)
+{
+    <div class="mb-3">
+        <a class="btn btn-ghost btn-sm" asp-controller="Attendance" asp-action="Index"><i data-lucide="arrow-left"></i> Back to employee attendance</a>
+    </div>
 }
 <div class="panel mb-4 py-3">
     <form method="get" class="row g-2 align-items-end">

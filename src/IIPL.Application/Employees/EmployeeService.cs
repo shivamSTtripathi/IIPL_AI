@@ -37,7 +37,7 @@ public sealed record EmployeeDetailDto(
 public sealed record EmployeeInput(
     string FirstName, string? LastName, string Email, string? Mobile, DateOnly DateOfJoining, EmploymentType EmploymentType,
     int DepartmentId, int DesignationId, int? BranchId, int? ManagerId, int ShiftId, int AttendancePolicyId, int? OfficeLocationId,
-    byte[]? RowVersion = null, DateOnly? DateOfBirth = null, bool UpdateDateOfBirth = false);
+    byte[]? RowVersion = null, DateOnly? DateOfBirth = null, bool UpdateDateOfBirth = false, string? UserName = null);
 
 public sealed record CreateEmployeeInput(EmployeeInput Employee, string InitialPassword, IReadOnlyList<string> Roles);
 
@@ -53,6 +53,9 @@ public sealed class EmployeeInputValidator : AbstractValidator<EmployeeInput>
         RuleFor(x => x.FirstName).NotEmpty().MaximumLength(60);
         RuleFor(x => x.LastName).MaximumLength(60);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.UserName).MaximumLength(100).Matches(@"^[A-Za-z0-9@._-]+$")
+            .When(x => !string.IsNullOrWhiteSpace(x.UserName))
+            .WithMessage("Sign-in username may contain letters, digits, @, ., _ and - only.");
         RuleFor(x => x.Mobile).MaximumLength(20).Matches(@"^\+?[0-9 -]{7,20}$").When(x => !string.IsNullOrWhiteSpace(x.Mobile))
             .WithMessage("Enter a valid mobile number.");
         RuleFor(x => x.DateOfJoining).GreaterThan(new DateOnly(1980, 1, 1));
@@ -224,7 +227,8 @@ public sealed class EmployeeService(
                 db.Employees.Add(employee);
                 await db.SaveChangesAsync(ct);
 
-                var user = await identity.CreateUserAsync(email, email, input.InitialPassword, employee.FullName, roles, mustChangePassword: true, ct);
+                var userName = string.IsNullOrWhiteSpace(e.UserName) ? email : e.UserName.Trim().ToLowerInvariant();
+                var user = await identity.CreateUserAsync(userName, email, input.InitialPassword, employee.FullName, roles, mustChangePassword: true, ct);
                 if (user.IsFailure)
                 {
                     throw new AccountCreationException(user.Error);
@@ -286,6 +290,21 @@ public sealed class EmployeeService(
             return refError;
         }
 
+        UserAccountInfo? linkedAccount = null;
+        string? targetUserName = null;
+        if (employee.UserId is { } checkUserId)
+        {
+            linkedAccount = await identity.GetAccountAsync(checkUserId, cancellationToken);
+            if (linkedAccount is not null)
+            {
+                targetUserName = !string.IsNullOrWhiteSpace(input.UserName)
+                    ? input.UserName.Trim().ToLowerInvariant()
+                    : string.Equals(linkedAccount.UserName, employee.Email, StringComparison.OrdinalIgnoreCase)
+                        ? email
+                        : linkedAccount.UserName;
+            }
+        }
+
         if (input.RowVersion is { Length: > 0 } && db is DbContext ctx)
         {
             ctx.Entry(employee).Property(x => x.RowVersion).OriginalValue = input.RowVersion;
@@ -305,19 +324,45 @@ public sealed class EmployeeService(
 
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            return await db.ExecuteInTransactionAsync<Result>(async ct =>
+            {
+                await db.SaveChangesAsync(ct);
+                if (employee.UserId is { } linkedUserId)
+                {
+                    if (targetUserName is not null)
+                    {
+                        var signIn = await identity.UpdateSignInAsync(linkedUserId, targetUserName, email, ct);
+                        if (signIn.IsFailure)
+                        {
+                            throw new AccountCreationException(signIn.Error);
+                        }
+
+                        if (linkedAccount is not null && !string.Equals(linkedAccount.UserName, targetUserName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            await audit.WriteAsync("Employee.UserNameChanged", nameof(Employee), Id(id),
+                                oldValues: new { UserName = linkedAccount.UserName }, newValues: new { UserName = targetUserName }, cancellationToken: ct);
+                        }
+                    }
+
+                    await identity.SetDisplayNameAsync(linkedUserId, employee.FullName, ct);
+                }
+
+                return Result.Success();
+            }, cancellationToken);
+        }
+        catch (AccountCreationException ex)
+        {
+            if (db is DbContext errCtx)
+            {
+                errCtx.ChangeTracker.Clear();
+            }
+
+            return ex.Error;
         }
         catch (DbUpdateConcurrencyException)
         {
             return CommonErrors.ConcurrencyConflict;
         }
-
-        if (employee.UserId is { } linkedUserId)
-        {
-            await identity.SetDisplayNameAsync(linkedUserId, employee.FullName, cancellationToken);
-        }
-
-        return Result.Success();
     }
 
     public async Task<Result> SetRolesAsync(int id, IReadOnlyList<string> roles, CancellationToken cancellationToken = default)

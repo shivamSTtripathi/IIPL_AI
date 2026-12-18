@@ -53,6 +53,7 @@ public interface IOrganizationService
     Task<IReadOnlyList<BranchDto>> ListBranchesAsync(CancellationToken cancellationToken = default);
     Task<Result<int>> SaveBranchAsync(BranchInput input, CancellationToken cancellationToken = default);
     Task<Result> SetBranchActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default);
+    Task<Result> DeleteBranchAsync(int id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<DepartmentDto>> ListDepartmentsAsync(CancellationToken cancellationToken = default);
     Task<Result<int>> SaveDepartmentAsync(DepartmentInput input, CancellationToken cancellationToken = default);
@@ -132,6 +133,28 @@ public sealed class OrganizationService(
 
         branch.SetActive(isActive);
         audit.Add(isActive ? "Branch.Activated" : "Branch.Deactivated", nameof(Branch), Id(id));
+        await db.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    public async Task<Result> DeleteBranchAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var branch = await db.Branches.FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
+        if (branch is null)
+        {
+            return CommonErrors.NotFound(nameof(Branch), id);
+        }
+
+        var hasDepts = await db.Departments.AnyAsync(d => d.BranchId == id, cancellationToken);
+        var hasEmployees = await db.Employees.AnyAsync(e => e.BranchId == id && e.Status != EmploymentStatus.Exited, cancellationToken);
+        var hasOffices = await db.OfficeLocations.AnyAsync(o => o.BranchId == id, cancellationToken);
+        if (hasDepts || hasEmployees || hasOffices)
+        {
+            return Error.Conflict("Branch.InUse", "Reassign or remove departments, employees, and office locations linked to this branch before deleting it.");
+        }
+
+        db.Branches.Remove(branch);
+        audit.Add("Branch.Deleted", nameof(Branch), Id(id), new { branch.Code, branch.Name });
         await db.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }

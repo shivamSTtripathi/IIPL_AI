@@ -24,6 +24,10 @@ public sealed class OrganizationController(IOrganizationService organization) : 
         Done(await organization.SaveBranchAsync(input, ct), "Branch saved.", "branches");
 
     [HasPermission(Permissions.Organization.Manage), HttpPost]
+    public async Task<IActionResult> DeleteBranch(int id, CancellationToken ct) =>
+        Done(await organization.DeleteBranchAsync(id, ct), "Branch deleted.", "branches");
+
+    [HasPermission(Permissions.Organization.Manage), HttpPost]
     public async Task<IActionResult> SaveDepartment(DepartmentInput input, CancellationToken ct) =>
         Done(await organization.SaveDepartmentAsync(input, ct), "Department saved.", "departments");
 

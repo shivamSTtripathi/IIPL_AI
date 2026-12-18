@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using IIPL.Application.Abstractions;
+using IIPL.Domain.Assistant;
 using IIPL.Domain.Attendance;
 using IIPL.Domain.Audit;
 using IIPL.Domain.Common;
@@ -79,6 +80,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<BirthdayGreeting> BirthdayGreetings => Set<BirthdayGreeting>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<NotificationRead> NotificationReads => Set<NotificationRead>();
+
+    // IIPL IntelliAssist conversation persistence (schema "assist").
+    public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
+    public DbSet<AssistantMessage> AssistantMessages => Set<AssistantMessage>();
 
     public async Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken = default)
     {
@@ -192,4 +197,5 @@ public static class Schemas
     public const string Communication = "comm";
     public const string Leave = "leave";
     public const string Notifications = "notify";
+    public const string Assistant = "assist";
 }

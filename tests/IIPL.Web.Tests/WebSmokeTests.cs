@@ -36,6 +36,7 @@ public sealed partial class WebFactory : WebApplicationFactory<Program>, IAsyncL
             ["Seed:SuperAdmin:Password"] = AdminPassword,
             ["Seed:SamplePassword"] = SamplePassword,
             ["AttendanceJobs:Enabled"] = "false",
+            ["IntelliAssist:ApiKey"] = "",
             ["Serilog:MinimumLevel:Default"] = "Warning",
         };
         foreach (var (key, value) in settings)

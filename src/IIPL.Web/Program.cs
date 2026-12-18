@@ -79,6 +79,10 @@ try
         o.AddPolicy("teams-send", ctx => RateLimitPartition.GetFixedWindowLimiter(
             ctx.User.Identity?.Name ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+        var assistantLimit = Math.Clamp(builder.Configuration.GetValue("IntelliAssist:MaxRequestsPerMinute", 20), 5, 120);
+        o.AddPolicy("assistant", ctx => RateLimitPartition.GetFixedWindowLimiter(
+            ctx.User.Identity?.Name ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = assistantLimit, Window = TimeSpan.FromMinutes(1) }));
     });
 
     var app = builder.Build();
@@ -98,8 +102,8 @@ try
     app.UseStaticFiles();
     app.UseSerilogRequestLogging();
     app.UseRouting();
-    app.UseRateLimiter();
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseMiddleware<MustChangePasswordMiddleware>();
     app.UseAuthorization();
 

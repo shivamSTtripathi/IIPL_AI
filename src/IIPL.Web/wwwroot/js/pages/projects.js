@@ -47,6 +47,7 @@
     const task = form.querySelector('[name="taskId"]');
     const module = form.querySelector('[name="moduleId"]');
     const progress = form.querySelector('[name="progressAfter"]');
+    const progressHint = document.getElementById('wu-progress-hint');
     const sync = () => {
         const pid = project.value;
         [task, module].forEach(sel => {
@@ -54,11 +55,33 @@
             if (sel.selectedOptions[0]?.hidden) { sel.value = ''; }
         });
         module.disabled = !!task.value;
-        progress.disabled = !task.value;
-        if (!task.value) { progress.value = ''; }
+        progress.disabled = false;
         const chosen = task.selectedOptions[0];
-        if (chosen?.dataset.progress && !progress.value) { progress.placeholder = chosen.dataset.progress + '% now'; }
+        if (task.value && chosen?.dataset.progress !== undefined) {
+            progress.placeholder = chosen.dataset.progress + '% current (0–100)';
+            if (progressHint) { progressHint.textContent = 'Current task progress: ' + chosen.dataset.progress + '%. Enter 0–100 to update.'; }
+        } else {
+            progress.placeholder = 'Select a task first';
+            const hasProjectTasks = Array.from(task.options).some(o => o.value && !o.hidden);
+            if (progressHint) {
+                progressHint.textContent = hasProjectTasks
+                    ? 'Select an open task above to update its progress %.'
+                    : 'No open tasks in this project — progress % applies only to open tasks.';
+            }
+        }
     };
+    form.addEventListener('submit', e => {
+        if (!task.value && progress.value.trim() !== '') {
+            const hasProjectTasks = Array.from(task.options).some(o => o.value && !o.hidden);
+            if (hasProjectTasks) {
+                e.preventDefault();
+                if (progressHint) { progressHint.textContent = 'Please select a task above before submitting task progress %.'; }
+                task.focus();
+            } else {
+                progress.value = '';
+            }
+        }
+    });
     project.addEventListener('change', sync);
     task.addEventListener('change', sync);
     sync();

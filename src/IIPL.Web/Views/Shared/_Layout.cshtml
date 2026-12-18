@@ -35,6 +35,8 @@
     var canLeaveSettings = await UserCtx.CanAsync(Permissions.Leave.ManageTypes);
     var canLeaveBalances = await UserCtx.CanAsync(Permissions.Leave.ManageBalances);
     var canLeaveReports = await UserCtx.CanAsync(Permissions.Leave.ViewReports);
+    var showIntelliAssist = User.Identity?.IsAuthenticated == true
+        && !User.HasClaim(IIPL.Infrastructure.Identity.CustomClaimTypes.MustChangePassword, "true");
 }
 <!DOCTYPE html>
 <html lang="en" data-bs-theme="dark">
@@ -50,6 +52,7 @@
     @await RenderSectionAsync("Styles", required: false)
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/notifications.css" asp-append-version="true" />
+    @if (showIntelliAssist) { <link rel="stylesheet" href="~/css/intelliassist.css" asp-append-version="true" /> }
     <script src="~/js/theme.js" asp-append-version="true"></script>
 </head>
 <body>
@@ -62,10 +65,22 @@
         </a>
         <nav class="nav-groups">
             <div class="nav-label">Workspace</div>
+            @{
+                var isAdminOrHr = User.IsInRole(IIPL.Application.Authorization.SystemRoles.SuperAdministrator)
+                    || User.IsInRole(IIPL.Application.Authorization.SystemRoles.HrManager);
+            }
             @if (canMark)
             {
                 <a class="nav-item @Active("Dashboard", "Me")" asp-controller="Dashboard" asp-action="Me"><i data-lucide="fingerprint"></i><span>My attendance</span></a>
+                @if (canEmployees && isAdminOrHr)
+                {
+                    <a class="nav-item @Active("Attendance", "Index") @Active("Attendance", "Employee")" asp-controller="Attendance" asp-action="Index"><i data-lucide="calendar-check"></i><span>Employee attendance</span></a>
+                }
                 <a class="nav-item @Active("Attendance", "History")" asp-controller="Attendance" asp-action="History"><i data-lucide="calendar-days"></i><span>My history</span></a>
+            }
+            else if (canEmployees && isAdminOrHr)
+            {
+                <a class="nav-item @Active("Attendance", "Index") @Active("Attendance", "Employee")" asp-controller="Attendance" asp-action="Index"><i data-lucide="calendar-check"></i><span>Employee attendance</span></a>
             }
             @if (canFieldPerform)
             {
@@ -225,12 +240,14 @@
         </footer>
     </div>
 </div>
+@if (showIntelliAssist) { <partial name="_IntelliAssist" /> }
 <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
 <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 @await RenderSectionAsync("Vendor", required: false)
 <script src="~/js/site.js" asp-append-version="true"></script>
 <script src="~/js/notifications.js" asp-append-version="true"></script>
+@if (showIntelliAssist) { <script src="~/js/intelliassist.js" asp-append-version="true"></script> }
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

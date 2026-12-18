@@ -28,7 +28,7 @@
                         <label asp-for="Priority" class="form-label">Priority</label>
                         <select asp-for="Priority" class="form-select" asp-items="Html.GetEnumSelectList<ProjectPriority>()"></select>
                     </div>
-                    <div class="col-sm-6"><label asp-for="SortOrder" class="form-label">Display order</label><input asp-for="SortOrder" class="form-control" type="number" min="0" max="9999" /></div>
+                    <div class="col-sm-6"><label asp-for="SortOrder" class="form-label">Display order</label><input asp-for="SortOrder" class="form-control" type="number" min="0" max="9999" /><div class="form-text">Lower numbers appear first in the project's module list (e.g. 1, 2, 3).</div></div>
                     <div class="col-sm-6"><label asp-for="StartDate" class="form-label">Start date</label><input asp-for="StartDate" class="form-control" type="date" /></div>
                     <div class="col-sm-6"><label asp-for="DueDate" class="form-label">Due date</label><input asp-for="DueDate" class="form-control" type="date" /></div>
                     <div class="col-12">

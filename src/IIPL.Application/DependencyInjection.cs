@@ -65,6 +65,10 @@ public static class DependencyInjection
         services.AddScoped<IIPL.Application.Leave.ILeaveCalendarService, IIPL.Application.Leave.LeaveCalendarService>();
         services.AddScoped<IIPL.Application.Leave.ILeaveLookupService, IIPL.Application.Leave.LeaveLookupService>();
         services.AddScoped<IIPL.Application.Leave.ILeaveReportService, IIPL.Application.Leave.LeaveReportService>();
+
+        // IIPL IntelliAssist AI workplace assistant.
+        services.AddScoped<IIPL.Application.Assistant.IAssistantToolExecutor, IIPL.Application.Assistant.AssistantToolExecutor>();
+        services.AddScoped<IIPL.Application.Assistant.IChatbotService, IIPL.Application.Assistant.ChatbotService>();
         return services;
     }
 }

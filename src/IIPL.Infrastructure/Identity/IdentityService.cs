@@ -145,6 +145,52 @@ public sealed class IdentityService(UserManager<ApplicationUser> users, AppDbCon
         return result.Succeeded ? Result.Success() : ToError(result);
     }
 
+    public async Task<Result> UpdateSignInAsync(int userId, string userName, string email, CancellationToken cancellationToken = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (user is null)
+        {
+            return Error.NotFound("User.NotFound", "Login account not found.");
+        }
+
+        var cleanUser = userName.Trim();
+        var cleanEmail = email.Trim().ToLowerInvariant();
+        var userNameChanged = !string.Equals(user.UserName, cleanUser, StringComparison.OrdinalIgnoreCase);
+
+        if (userNameChanged)
+        {
+            var setName = await users.SetUserNameAsync(user, cleanUser);
+            if (!setName.Succeeded)
+            {
+                return ToError(setName);
+            }
+        }
+
+        if (!string.Equals(user.Email, cleanEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            var setEmail = await users.SetEmailAsync(user, cleanEmail);
+            if (!setEmail.Succeeded)
+            {
+                return ToError(setEmail);
+            }
+
+            user.EmailConfirmed = true;
+            var saveEmail = await users.UpdateAsync(user);
+            if (!saveEmail.Succeeded)
+            {
+                return ToError(saveEmail);
+            }
+        }
+
+        if (userNameChanged)
+        {
+            await users.UpdateSecurityStampAsync(user);
+            await RevokeRefreshTokensAsync(userId, "Username changed", cancellationToken);
+        }
+
+        return Result.Success();
+    }
+
     private async Task RevokeRefreshTokensAsync(int userId, string reason, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow().UtcDateTime;

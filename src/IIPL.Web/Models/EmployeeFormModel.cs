@@ -11,6 +11,7 @@ public sealed class EmployeeFormModel
     public string FirstName { get; set; } = string.Empty;
     public string? LastName { get; set; }
     public string Email { get; set; } = string.Empty;
+    public string? UserName { get; set; }
     public string? Mobile { get; set; }
     public DateOnly DateOfJoining { get; set; }
     public DateOnly? DateOfBirth { get; set; }
@@ -30,7 +31,7 @@ public sealed class EmployeeFormModel
 
     public EmployeeInput ToInput() => new(FirstName ?? string.Empty, LastName, Email ?? string.Empty, Mobile, DateOfJoining, EmploymentType, DepartmentId, DesignationId,
         BranchId, ManagerId, ShiftId, AttendancePolicyId, OfficeLocationId, string.IsNullOrEmpty(RowVersion) ? null : Convert.FromBase64String(RowVersion),
-        DateOfBirth, UpdateDateOfBirth: true);
+        DateOfBirth, UpdateDateOfBirth: true, UserName);
 
     public static EmployeeFormModel From(EmployeeDetailDto e) => new()
     {
@@ -39,6 +40,7 @@ public sealed class EmployeeFormModel
         FirstName = e.FirstName,
         LastName = e.LastName,
         Email = e.Email,
+        UserName = e.UserName,
         Mobile = e.Mobile,
         DateOfJoining = e.DateOfJoining,
         DateOfBirth = e.DateOfBirth,

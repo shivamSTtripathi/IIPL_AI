@@ -1,6 +1,8 @@
 using IIPL.Application.Abstractions;
 using IIPL.Application.Attendance;
 using IIPL.Application.Authorization;
+using IIPL.Application.Employees;
+using IIPL.Domain.Organization;
 using IIPL.Infrastructure.Authorization;
 using IIPL.Shared.Time;
 using IIPL.Web.Infrastructure;
@@ -8,8 +10,24 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace IIPL.Web.Controllers;
 
-public sealed class AttendanceController(IAttendanceService attendance, ICurrentUser currentUser, TimeProvider clock) : Controller
+public sealed class AttendanceController(IAttendanceService attendance, IEmployeeService employees, ICurrentUser currentUser, TimeProvider clock) : Controller
 {
+    [HasPermission(Permissions.Employees.View)]
+    public async Task<IActionResult> Index(string? search, int? departmentId, EmploymentStatus? status, int page = 1, CancellationToken ct = default)
+    {
+        var result = await employees.ListAsync(new EmployeeFilter(search, departmentId, null, status, page, 20), ct);
+        if (result.IsFailure)
+        {
+            return Forbid();
+        }
+
+        ViewBag.Lookups = await employees.GetLookupsAsync(ct);
+        ViewBag.Search = search;
+        ViewBag.DepartmentId = departmentId;
+        ViewBag.Status = status;
+        return View(result.Value);
+    }
+
     [HasPermission(Permissions.Attendance.Mark)]
     public async Task<IActionResult> History(DateOnly? from, DateOnly? to, CancellationToken ct)
     {

@@ -84,6 +84,10 @@ try
         o.AddPolicy("attendance", ctx => RateLimitPartition.GetFixedWindowLimiter(
             ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        var assistantLimit = Math.Clamp(builder.Configuration.GetValue("IntelliAssist:MaxRequestsPerMinute", 20), 5, 120);
+        o.AddPolicy("assistant", ctx => RateLimitPartition.GetFixedWindowLimiter(
+            ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = assistantLimit, Window = TimeSpan.FromMinutes(1) }));
     });
 
     var app = builder.Build();
@@ -97,8 +101,8 @@ try
 
     app.UseSerilogRequestLogging();
     app.UseHttpsRedirection();
-    app.UseRateLimiter();
     app.UseAuthentication();
+    app.UseRateLimiter();
     app.UseAuthorization();
 
     if (app.Environment.IsDevelopment())

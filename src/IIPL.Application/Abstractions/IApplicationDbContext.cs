@@ -1,3 +1,4 @@
+using IIPL.Domain.Assistant;
 using IIPL.Domain.Attendance;
 using IIPL.Domain.Audit;
 using IIPL.Domain.Communication;
@@ -73,6 +74,10 @@ public interface IApplicationDbContext
     DbSet<BirthdayGreeting> BirthdayGreetings { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<NotificationRead> NotificationReads { get; }
+
+    // IIPL IntelliAssist conversation persistence (schema "assist").
+    DbSet<AssistantConversation> AssistantConversations { get; }
+    DbSet<AssistantMessage> AssistantMessages { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 

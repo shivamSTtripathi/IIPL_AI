@@ -1,0 +1,272 @@
+@using System.Security.Claims
+@{
+    var firstName = UserCtx.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there";
+    var userKey = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0";
+
+    var canViewAllAttendance = await UserCtx.CanAsync(Permissions.Attendance.ViewAll);
+    var canViewDeptAttendance = await UserCtx.CanAsync(Permissions.Attendance.ViewDepartment);
+    var canViewTeamAttendance = await UserCtx.CanAsync(Permissions.Attendance.ViewTeam);
+    var canMarkAttendance = await UserCtx.CanAsync(Permissions.Attendance.Mark);
+    var canMgmtDashboard = await UserCtx.CanAsync(Permissions.Dashboard.ViewManagement);
+
+    var canLeaveApply = await UserCtx.CanAsync(Permissions.Leave.Apply);
+    var canLeaveViewAll = await UserCtx.CanAsync(Permissions.Leave.ViewAll);
+    var canLeaveApproveStd = await UserCtx.CanAsync(Permissions.Leave.ApproveStandard);
+    var canLeaveApproveEsc = await UserCtx.CanAsync(Permissions.Leave.ApproveEscalated);
+
+    var canProjView = await UserCtx.CanAsync(Permissions.Projects.View);
+    var canProjUpdateOwn = await UserCtx.CanAsync(Permissions.Projects.UpdateOwnTasks);
+    var canProjViewAllTasks = await UserCtx.CanAsync(Permissions.Projects.ViewAllEmployeeTasks);
+    var canProjReports = await UserCtx.CanAsync(Permissions.Projects.ViewReports);
+    var canEmpWorkReports = await UserCtx.CanAsync(Permissions.Projects.ViewEmployeeWorkReports);
+
+    var canEmpManage = await UserCtx.CanAsync(Permissions.Employees.Manage);
+    var canManageRoles = await UserCtx.CanAsync(Permissions.System.ManageRoles);
+
+    var hasAnyScopeAttendance = canViewAllAttendance || canViewDeptAttendance || canViewTeamAttendance;
+    var hasAnyLeaveApprovalOrAll = canLeaveApproveEsc || canLeaveApproveStd || canLeaveViewAll;
+    var isSuperAdminTier = canViewAllAttendance && canMgmtDashboard && (canManageRoles || canLeaveApproveEsc || (canProjViewAllTasks && canProjReports));
+    var isHrTier = !isSuperAdminTier && (canLeaveApproveStd || canEmpManage || (canViewAllAttendance && canLeaveViewAll));
+    var isManagerTier = !isSuperAdminTier && !isHrTier && canMgmtDashboard && (hasAnyScopeAttendance || canProjReports);
+
+    var roleLabel = UserCtx.Roles.FirstOrDefault()
+        ?? (isSuperAdminTier ? "Super Admin" : isHrTier ? "HR" : isManagerTier ? "Manager" : "Employee");
+
+    var suggestions = new List<string>();
+    if (isSuperAdminTier)
+    {
+        if (canViewAllAttendance && canMgmtDashboard)
+        {
+            suggestions.Add("Show today's overall attendance.");
+            suggestions.Add("Give me the monthly attendance summary.");
+        }
+        if (hasAnyLeaveApprovalOrAll)
+        {
+            suggestions.Add("Show pending leave approvals.");
+        }
+        if (canProjReports && canProjViewAllTasks)
+        {
+            suggestions.Add("Give me the overall project progress.");
+        }
+        if (canViewAllAttendance && canMgmtDashboard)
+        {
+            suggestions.Add("Show department-wise workforce statistics.");
+        }
+    }
+    else if (isHrTier)
+    {
+        if (hasAnyLeaveApprovalOrAll)
+        {
+            suggestions.Add("Show pending leave applications.");
+        }
+        if (hasAnyScopeAttendance && canMgmtDashboard)
+        {
+            suggestions.Add("Show today's employee attendance.");
+        }
+        if ((canViewAllAttendance || canViewDeptAttendance) && canMgmtDashboard)
+        {
+            suggestions.Add("Give me the department-wise attendance summary.");
+        }
+        if (hasAnyScopeAttendance && canMgmtDashboard)
+        {
+            suggestions.Add("Find employees with missing attendance.");
+        }
+        if (suggestions.Count < 4 && canMarkAttendance && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("What is my attendance today?");
+        }
+    }
+    else if (isManagerTier)
+    {
+        if (hasAnyScopeAttendance && canMgmtDashboard)
+        {
+            suggestions.Add("Show my team's attendance.");
+        }
+        if (canProjView && (canProjReports || canEmpWorkReports || canProjUpdateOwn))
+        {
+            suggestions.Add("Which tasks are pending?");
+            suggestions.Add("Show my project progress.");
+        }
+        if (canProjReports || canEmpWorkReports)
+        {
+            suggestions.Add("Which assignments are delayed?");
+        }
+        if (suggestions.Count == 0 && canViewAllAttendance && canMgmtDashboard)
+        {
+            suggestions.Add("Show today's overall attendance.");
+            suggestions.Add("Give me the monthly attendance summary.");
+            suggestions.Add("Show department-wise workforce statistics.");
+        }
+        else if (suggestions.Count < 4 && canMarkAttendance && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("What is my attendance today?");
+        }
+    }
+    else
+    {
+        if (canMarkAttendance && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("What is my attendance today?");
+        }
+        if (canLeaveApply && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("Show my leave balance.");
+        }
+        if (canProjUpdateOwn && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("What are my pending tasks?");
+        }
+        if (canProjView && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("Show my assigned projects.");
+        }
+        if (canLeaveApply && UserCtx.HasEmployeeProfile)
+        {
+            suggestions.Add("How can I apply for leave?");
+        }
+    }
+}
+
+<div class="ia-root" id="ia-root"
+     data-user-key="@userKey"
+     data-user-name="@firstName"
+     data-role-label="@roleLabel"
+     data-api-ready="true"
+     data-endpoint="/web-api/assistant/message">
+
+    <section class="ia-window" id="ia-window" role="dialog" aria-modal="false" aria-labelledby="ia-title" aria-hidden="true">
+        <header class="ia-header">
+            <div class="ia-header-brand">
+                <div class="ia-avatar" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 3v3" />
+                        <rect x="4" y="6" width="16" height="13" rx="4" />
+                        <path d="M9 12h.01M15 12h.01" />
+                        <path d="M9.5 15.5c1.5 1 3.5 1 5 0" />
+                    </svg>
+                    <span class="ia-avatar-dot" title="Online"></span>
+                </div>
+                <div class="ia-header-text">
+                    <div class="ia-title-row">
+                        <h2 class="ia-title" id="ia-title">IIPL IntelliAssist</h2>
+                        <span class="ia-online-pill"><span class="ia-online-dot" aria-hidden="true"></span>Online</span>
+                    </div>
+                    <p class="ia-subtitle">Your Intelligent Workplace Assistant</p>
+                </div>
+            </div>
+            <div class="ia-header-actions">
+                <button type="button" class="ia-icon-btn" id="ia-clear" title="Clear conversation" aria-label="Clear conversation">
+                    <i data-lucide="trash-2"></i>
+                </button>
+                <button type="button" class="ia-icon-btn" id="ia-minimize" title="Minimize" aria-label="Minimize">
+                    <i data-lucide="minus"></i>
+                </button>
+                <button type="button" class="ia-icon-btn" id="ia-close" title="Close" aria-label="Close">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="ia-messages" id="ia-messages" aria-live="polite">
+            <div class="ia-welcome" id="ia-welcome">
+                <div class="ia-welcome-badge">
+                    <i data-lucide="sparkles"></i>
+                    <span>@roleLabel</span>
+                </div>
+                <h3>Hi @firstName, how can I help you today?</h3>
+                <p>Ask natural questions about attendance, leaves, projects, or tasks within your authorized workspace.</p>
+                @if (suggestions.Count > 0)
+                {
+                    <div class="ia-suggestions-label">Suggested questions</div>
+                    <div class="ia-suggestions" id="ia-welcome-suggestions">
+                        @foreach (var prompt in suggestions)
+                        {
+                            <button type="button" class="ia-prompt-chip" data-prompt="@prompt">
+                                <i data-lucide="corner-down-right"></i>
+                                <span>@prompt</span>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="ia-thread" id="ia-thread"></div>
+
+            <div class="ia-typing d-none" id="ia-typing" aria-label="IIPL IntelliAssist is typing">
+                <div class="ia-msg-badge" aria-hidden="true">
+                    <i data-lucide="bot"></i>
+                </div>
+                <div class="ia-typing-bubble">
+                    <span class="ia-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span class="ia-typing-text">Thinking…</span>
+                </div>
+            </div>
+        </div>
+
+        @if (suggestions.Count > 0)
+        {
+            <div class="ia-quick-drawer d-none" id="ia-quick-drawer">
+                <div class="ia-quick-head">
+                    <span>Quick prompts</span>
+                    <button type="button" class="ia-quick-close" id="ia-quick-close" aria-label="Hide quick prompts">
+                        <i data-lucide="chevron-down"></i>
+                    </button>
+                </div>
+                <div class="ia-quick-list">
+                    @foreach (var prompt in suggestions)
+                    {
+                        <button type="button" class="ia-prompt-chip compact" data-prompt="@prompt">@prompt</button>
+                    }
+                </div>
+            </div>
+        }
+
+        <footer class="ia-composer-wrap">
+            <form class="ia-composer" id="ia-form" autocomplete="off">
+                <textarea class="ia-input" id="ia-input" rows="1" maxlength="2000"
+                          placeholder="Ask IIPL IntelliAssist…" aria-label="Message IIPL IntelliAssist"></textarea>
+                <button type="submit" class="ia-send-btn" id="ia-send" title="Send message" aria-label="Send message">
+                    <i data-lucide="send-horizontal" id="ia-send-icon"></i>
+                    <span class="spinner-inline d-none" id="ia-send-spinner" aria-hidden="true"></span>
+                </button>
+            </form>
+            <div class="ia-composer-meta">
+                @if (suggestions.Count > 0)
+                {
+                    <button type="button" class="ia-meta-btn" id="ia-toggle-prompts" aria-expanded="false" aria-controls="ia-quick-drawer">
+                        <i data-lucide="lightbulb"></i><span>Suggested prompts</span>
+                    </button>
+                }
+                else
+                {
+                    <span></span>
+                }
+                <span class="ia-meta-note">IST · Authorized access only</span>
+            </div>
+        </footer>
+    </section>
+
+    <button type="button"
+            class="ia-launcher"
+            id="ia-launcher"
+            title="Chat with IIPL IntelliAssist"
+            aria-label="Chat with IIPL IntelliAssist"
+            aria-expanded="false"
+            aria-controls="ia-window">
+        <span class="ia-launcher-pulse" aria-hidden="true"></span>
+        <span class="ia-tooltip" role="tooltip">Chat with IIPL IntelliAssist</span>
+        <span class="ia-launcher-icon ia-icon-bot" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3v3" />
+                <rect x="4" y="6" width="16" height="12" rx="4" />
+                <path d="M9 12h.01M15 12h.01" />
+                <path d="M8 21l2.5-3H13.5" />
+            </svg>
+        </span>
+        <span class="ia-launcher-icon ia-icon-close" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+        </span>
+    </button>
+</div>

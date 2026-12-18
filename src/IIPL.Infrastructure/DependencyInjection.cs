@@ -1,8 +1,10 @@
 using IIPL.Application;
 using IIPL.Application.Abstractions;
+using IIPL.Application.Assistant;
 using IIPL.Application.Authorization;
 using IIPL.Application.Communication;
 using IIPL.Application.Employees;
+using IIPL.Infrastructure.Assistant;
 using IIPL.Infrastructure.Authorization;
 using IIPL.Infrastructure.Communication;
 using IIPL.Infrastructure.Identity;
@@ -41,7 +43,9 @@ public static class DependencyInjection
         services.Configure<IIPL.Application.Workload.WorkloadOptions>(configuration.GetSection(IIPL.Application.Workload.WorkloadOptions.SectionName));
         services.Configure<TeamsOptions>(configuration.GetSection(TeamsOptions.SectionName));
         services.Configure<IIPL.Application.Leave.LeaveOptions>(configuration.GetSection(IIPL.Application.Leave.LeaveOptions.SectionName));
+        services.Configure<IntelliAssistOptions>(configuration.GetSection(IntelliAssistOptions.SectionName));
 
+        services.AddHttpClient(OpenAiCompatibleAiClient.HttpClientName);
         services.AddHttpContextAccessor();
         services.AddMemoryCache();
         services.AddScoped<ICurrentUser, CurrentUser>();
@@ -86,6 +90,9 @@ public static class DependencyInjection
         services.AddScoped<IIPL.Application.Leave.ILeaveFileStorage, IIPL.Infrastructure.Leave.LocalLeaveFileStorage>();
         services.AddScoped<DbSeeder>();
         services.AddSingleton<IIPL.Application.Abstractions.IExcelExporter, IIPL.Infrastructure.Reports.ClosedXmlExcelExporter>();
+        services.AddSingleton<IAiCompletionClient, OpenAiCompatibleAiClient>();
+        services.AddScoped<SqlAssistantConversationStore>();
+        services.AddScoped<IAssistantConversationStore>(sp => sp.GetRequiredService<SqlAssistantConversationStore>());
 
         services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
         services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -96,6 +103,7 @@ public static class DependencyInjection
         {
             services.AddHostedService<DailyAttendanceCloseJob>();
             services.AddHostedService<BirthdayGreetingJob>();
+            services.AddHostedService<AssistantRetentionJob>();
         }
 
         return services;
